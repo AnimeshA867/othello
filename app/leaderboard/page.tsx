@@ -65,15 +65,15 @@ export default function LeaderboardPage() {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-obsidian-mesh">
+    <div className="min-h-[100dvh] bg-[#302e2b]">
       <Navbar />
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="text-center mb-8">
-          <h1 className="font-display text-3xl sm:text-4xl font-bold mb-2">
-            Global Leaderboard
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="mb-6">
+          <h1 className="text-2xl sm:text-3xl font-bold text-white mb-1">
+            Leaderboard
           </h1>
-          <p className="text-muted-foreground">
+          <p className="text-sm text-[#b3b1ad]">
             Top players ranked by ELO rating
           </p>
         </div>

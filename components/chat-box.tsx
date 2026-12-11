@@ -81,11 +81,11 @@ export function ChatBox({
               ? `Open chat (${unreadCount} unread messages)`
               : "Open chat"
           }
-          className="relative rounded-full w-12 h-12 bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-xl"
+          className="relative rounded-full w-12 h-12 bg-[#81b64c] hover:bg-[#95c660] text-white shadow-lg"
         >
           <MessageCircle className="h-5 w-5" />
           {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 bg-amber-400 text-slate-950 font-bold text-xs rounded-full min-w-5 h-5 px-1 flex items-center justify-center">
+            <span className="absolute -top-1 -right-1 bg-[#d94c4c] text-white font-bold text-xs rounded-full min-w-5 h-5 px-1 flex items-center justify-center">
               {unreadCount > 99 ? "99+" : unreadCount}
             </span>
           )}
@@ -131,10 +131,10 @@ export function ChatBox({
                           </span>
                         )}
                         <div
-                          className={`px-3 py-2 rounded-xl text-sm break-words ${
+                          className={`px-3 py-2 rounded-lg text-sm break-words ${
                             isOwnMessage
-                              ? "bg-emerald-500 text-slate-950 font-medium"
-                              : "bg-secondary text-foreground"
+                              ? "bg-[#81b64c] text-white font-medium"
+                              : "bg-[#3c3a37] text-white"
                           }`}
                         >
                           {msg.message}
@@ -163,7 +163,7 @@ export function ChatBox({
                 size="icon"
                 aria-label="Send message"
                 disabled={!message.trim()}
-                className="h-10 w-10 shrink-0 bg-emerald-500 hover:bg-emerald-400 text-slate-950"
+                className="h-10 w-10 shrink-0 bg-[#81b64c] hover:bg-[#95c660] text-white"
               >
                 <Send className="h-4 w-4" />
               </Button>

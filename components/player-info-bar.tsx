@@ -1,4 +1,3 @@
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 interface PlayerInfoBarProps {
@@ -11,6 +10,9 @@ interface PlayerInfoBarProps {
   className?: string;
 }
 
+/**
+ * Chess.com-style compact player bar placed directly above & below the board.
+ */
 export function PlayerInfoBar({
   name,
   color,
@@ -22,52 +24,53 @@ export function PlayerInfoBar({
   return (
     <div
       className={cn(
-        "w-full flex items-center justify-between gap-3 px-3.5 py-2.5 sm:py-3 transition-colors duration-200",
-        "bg-card/85 backdrop-blur-md rounded-xl border",
-        isTurn
-          ? "border-emerald-400/45 bg-emerald-500/[0.08] shadow-[0_0_20px_rgba(16,185,129,0.12)]"
-          : "border-white/10",
+        "w-full max-w-[min(94vw,560px)] mx-auto flex items-center justify-between gap-3 py-2 px-1",
         className,
       )}
     >
-      <div className="flex items-center gap-3 min-w-0 flex-1">
-        <div
-          className={cn(
-            "relative shrink-0 w-7 h-7 sm:w-8 sm:h-8 rounded-full",
-            color === "black"
-              ? "bg-slate-950 ring-2 ring-white/35 shadow-md"
-              : color === "white"
-                ? "bg-slate-100 ring-2 ring-slate-300 shadow-md"
-                : "bg-slate-700 ring-1 ring-slate-500",
-          )}
-        >
-          {isTurn && (
-            <span className="absolute -inset-1 rounded-full border-2 border-amber-300/70 animate-pulse" />
-          )}
+      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+        {/* Square Avatar with Disc */}
+        <div className="shrink-0 w-9 h-9 rounded bg-[#262421] border border-white/10 flex items-center justify-center">
+          <span
+            className={cn(
+              "w-5 h-5 rounded-full",
+              color === "black"
+                ? "bg-[#161616] border border-white/35"
+                : color === "white"
+                  ? "bg-[#f2f2f2] border border-black/20"
+                  : "bg-[#555350]",
+            )}
+          />
         </div>
 
-        <div className="flex flex-col min-w-0 flex-1">
+        <div className="flex flex-col min-w-0">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-foreground font-semibold text-sm sm:text-base leading-tight truncate">
+            <span className="text-white font-semibold text-sm sm:text-base leading-tight truncate">
               {name}
             </span>
-            {isTurn && (
-              <Badge className="bg-amber-400/20 text-amber-200 border border-amber-400/30 text-[10px] px-1.5 py-0 font-medium shrink-0">
-                Turn
-              </Badge>
+            {statusText && (
+              <span className="text-[#9b9995] text-xs truncate">
+                {statusText}
+              </span>
             )}
           </div>
-          {statusText && (
-            <span className="text-muted-foreground text-xs mt-0.5 truncate animate-pulse">
-              {statusText}
-            </span>
-          )}
+          <span className="text-xs text-[#9b9995] capitalize">
+            {color ? `${color} discs` : "Waiting..."}
+          </span>
         </div>
       </div>
 
-      <span className="font-mono font-bold text-xl sm:text-2xl tabular-nums leading-none text-foreground shrink-0">
+      {/* Chess.com-style score clock box */}
+      <div
+        className={cn(
+          "shrink-0 min-w-[56px] px-3 py-1.5 rounded text-center font-mono font-bold text-lg sm:text-xl tabular-nums leading-none transition-colors",
+          isTurn
+            ? "bg-white text-[#262421]"
+            : "bg-[#262421] text-[#b3b1ad] border border-white/[0.08]",
+        )}
+      >
         {score}
-      </span>
+      </div>
     </div>
   );
 }

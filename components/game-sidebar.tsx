@@ -1,9 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Copy, Lock } from "lucide-react";
+import { Copy, Lock, Flag, RotateCcw, Handshake, Undo2 } from "lucide-react";
 
 interface GameSidebarProps {
   currentPlayer: "black" | "white";
@@ -33,6 +31,9 @@ interface GameSidebarProps {
   gameHasStarted?: boolean;
 }
 
+/**
+ * Single unified Chess.com-style right panel.
+ */
 export function GameSidebar({
   currentPlayer,
   playerColor = null,
@@ -73,235 +74,182 @@ export function GameSidebar({
         : opponentName;
 
   return (
-    <div className="space-y-4 h-full overflow-y-auto pr-0.5">
-      {/* Players & Score */}
-      <Card className="bg-card/85 backdrop-blur-md border-white/10">
-        <CardHeader className="pb-2.5">
-          <CardTitle className="font-display text-base font-bold text-foreground">
-            Match Standing
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2.5">
-          {/* Black Row */}
-          <div
-            className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border transition-colors ${
-              currentPlayer === "black" && gameStatus !== "finished"
-                ? "bg-emerald-500/10 border-emerald-400/35"
-                : "bg-white/[0.03] border-white/[0.06]"
-            }`}
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="h-5 w-5 rounded-full shrink-0 bg-slate-950 ring-1 ring-white/40 shadow" />
-              <span className="text-sm font-medium text-foreground truncate">
-                {blackLabel}
-              </span>
-              {currentPlayer === "black" && gameStatus !== "finished" && (
-                <Badge className="bg-amber-400/20 text-amber-200 border border-amber-400/30 text-[10px] px-1.5 py-0 shrink-0">
-                  {playerColor === "black" ? "Your Turn" : "Turn"}
-                </Badge>
-              )}
-            </div>
-            <span className="font-mono font-bold text-lg tabular-nums text-foreground shrink-0">
-              {blackScore}
+    <div className="bg-[#262421] rounded-lg border border-white/[0.08] flex flex-col overflow-hidden">
+      {/* Header */}
+      <div className="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between">
+        <span className="text-sm font-semibold text-white capitalize">
+          {gameMode === "ai"
+            ? `Play vs Bot (${difficulty || "medium"})`
+            : gameMode === "ranked"
+              ? "Ranked Match"
+              : "Friend Match"}
+        </span>
+        {gameMode === "ranked" && playerElo !== undefined && (
+          <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-[#3c3a37] text-[#e0dfdd]">
+            {playerElo} ELO
+          </span>
+        )}
+      </div>
+
+      {/* Score Summary */}
+      <div className="p-4 border-b border-white/[0.08] space-y-2">
+        <div
+          className={`flex items-center justify-between px-3 py-2 rounded ${
+            currentPlayer === "black" && gameStatus !== "finished"
+              ? "bg-white/[0.08]"
+              : "bg-transparent"
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-4 h-4 rounded-full bg-[#161616] border border-white/40 shrink-0" />
+            <span className="text-sm font-medium text-white truncate">
+              {blackLabel}
             </span>
           </div>
+          <span className="font-mono font-bold text-base tabular-nums text-white">
+            {blackScore}
+          </span>
+        </div>
 
-          {/* White Row */}
-          <div
-            className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border transition-colors ${
-              currentPlayer === "white" && gameStatus !== "finished"
-                ? "bg-emerald-500/10 border-emerald-400/35"
-                : "bg-white/[0.03] border-white/[0.06]"
-            }`}
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="h-5 w-5 rounded-full shrink-0 bg-slate-100 ring-1 ring-slate-300 shadow" />
-              <span className="text-sm font-medium text-foreground truncate">
-                {whiteLabel}
-              </span>
-              {currentPlayer === "white" && gameStatus !== "finished" && (
-                <Badge className="bg-amber-400/20 text-amber-200 border border-amber-400/30 text-[10px] px-1.5 py-0 shrink-0">
-                  {playerColor === "white" ? "Your Turn" : "Turn"}
-                </Badge>
-              )}
-            </div>
-            <span className="font-mono font-bold text-lg tabular-nums text-foreground shrink-0">
-              {whiteScore}
+        <div
+          className={`flex items-center justify-between px-3 py-2 rounded ${
+            currentPlayer === "white" && gameStatus !== "finished"
+              ? "bg-white/[0.08]"
+              : "bg-transparent"
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-4 h-4 rounded-full bg-[#f2f2f2] border border-black/20 shrink-0" />
+            <span className="text-sm font-medium text-white truncate">
+              {whiteLabel}
             </span>
           </div>
-        </CardContent>
-      </Card>
+          <span className="font-mono font-bold text-base tabular-nums text-white">
+            {whiteScore}
+          </span>
+        </div>
+      </div>
 
-      {/* Room Code (Friend / Ranked) */}
+      {/* Room Code */}
       {roomId && onCopyRoomId && (
-        <Card className="bg-card/85 backdrop-blur-md border-white/10">
-          <CardContent className="p-3.5 flex items-center justify-between gap-2">
-            <div>
-              <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                Room Code
-              </p>
-              <p className="font-mono text-base font-bold text-emerald-300 tracking-widest">
-                {roomId}
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onCopyRoomId}
-              aria-label="Copy room code"
-              className="min-h-[40px] border-white/15 bg-white/[0.04] hover:bg-white/10"
-            >
-              <Copy className="h-4 w-4 mr-1.5" />
-              Copy
-            </Button>
-          </CardContent>
-        </Card>
+        <div className="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between gap-2">
+          <div>
+            <p className="text-[11px] uppercase tracking-wider text-[#9b9995]">
+              Room Code
+            </p>
+            <p className="font-mono text-sm font-bold text-white tracking-widest">
+              {roomId}
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={onCopyRoomId}
+            aria-label="Copy room code"
+            className="min-h-[36px] bg-[#3c3a37] hover:bg-[#494743] text-white"
+          >
+            <Copy className="h-3.5 w-3.5 mr-1.5" />
+            Copy
+          </Button>
+        </div>
       )}
 
-      {/* Ranked ELO Card */}
-      {gameMode === "ranked" && playerElo !== undefined && (
-        <Card className="bg-card/85 backdrop-blur-md border-amber-400/20">
-          <CardContent className="p-4 text-center">
-            <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-1">
-              Your ELO Rating
-            </p>
-            <p className="font-display text-3xl font-extrabold text-amber-300 tabular-nums">
-              {playerElo}
-            </p>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* AI Difficulty Selector */}
+      {/* AI Difficulty */}
       {gameMode === "ai" && onDifficultyChange && (
-        <Card className="bg-card/85 backdrop-blur-md border-white/10">
-          <CardHeader className="pb-2.5">
-            <CardTitle className="font-display text-base font-bold text-foreground">
-              AI Difficulty
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <div className="grid grid-cols-3 gap-2">
-              <Button
-                type="button"
-                variant={difficulty === "easy" ? "default" : "outline"}
-                className={`min-h-[40px] text-xs font-semibold ${
-                  difficulty === "easy"
-                    ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950"
-                    : "bg-transparent border-white/15 text-foreground hover:bg-white/10"
-                }`}
-                onClick={() => onDifficultyChange("easy")}
-                disabled={gameHasStarted && gameStatus !== "finished"}
-              >
-                Easy
-              </Button>
-              <Button
-                type="button"
-                variant={difficulty === "medium" ? "default" : "outline"}
-                className={`min-h-[40px] text-xs font-semibold ${
-                  difficulty === "medium"
-                    ? "bg-amber-400 hover:bg-amber-300 text-slate-950"
-                    : "bg-transparent border-white/15 text-foreground hover:bg-white/10"
-                }`}
-                onClick={() => onDifficultyChange("medium")}
-                disabled={gameHasStarted && gameStatus !== "finished"}
-              >
-                Medium
-              </Button>
-              <Button
-                type="button"
-                variant={difficulty === "hard" ? "default" : "outline"}
-                className={`min-h-[40px] text-xs font-semibold ${
-                  difficulty === "hard"
-                    ? "bg-rose-500 hover:bg-rose-400 text-white"
-                    : !isAuthenticated
-                      ? "bg-transparent border-white/10 text-muted-foreground cursor-not-allowed"
-                      : "bg-transparent border-white/15 text-foreground hover:bg-white/10"
-                }`}
-                onClick={() => onDifficultyChange("hard")}
-                disabled={
-                  (gameHasStarted && gameStatus !== "finished") ||
-                  !isAuthenticated
-                }
-              >
-                {!isAuthenticated && <Lock className="w-3 h-3 mr-1" />}
-                Hard
-              </Button>
-            </div>
-            {!isAuthenticated && (
-              <p className="text-xs text-amber-300/90 text-center pt-1">
-                Sign in to unlock Hard difficulty
-              </p>
-            )}
-            {gameHasStarted && gameStatus !== "finished" && (
-              <p className="text-xs text-muted-foreground text-center pt-1">
-                Finish or resign to switch difficulty
-              </p>
-            )}
-          </CardContent>
-        </Card>
+        <div className="p-4 border-b border-white/[0.08] space-y-2.5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#9b9995]">
+            Bot Strength
+          </p>
+          <div className="grid grid-cols-3 gap-1.5">
+            {(["easy", "medium", "hard"] as const).map((level) => {
+              const isLocked = level === "hard" && !isAuthenticated;
+              const isActive = difficulty === level;
+              return (
+                <button
+                  key={level}
+                  type="button"
+                  onClick={() => onDifficultyChange(level)}
+                  disabled={
+                    (gameHasStarted && gameStatus !== "finished") || isLocked
+                  }
+                  className={`min-h-[38px] rounded text-xs font-semibold capitalize flex items-center justify-center gap-1 transition-colors ${
+                    isActive
+                      ? "bg-[#81b64c] text-white"
+                      : isLocked
+                        ? "bg-[#302e2b] text-[#6d6b67] cursor-not-allowed"
+                        : "bg-[#3c3a37] text-[#e0dfdd] hover:bg-[#494743] disabled:opacity-50"
+                  }`}
+                >
+                  {isLocked && <Lock className="w-3 h-3" />}
+                  {level}
+                </button>
+              );
+            })}
+          </div>
+          {!isAuthenticated && (
+            <p className="text-xs text-[#9b9995]">
+              Log in to unlock Hard difficulty.
+            </p>
+          )}
+        </div>
       )}
 
-      {/* Game Controls */}
-      <Card className="bg-card/85 backdrop-blur-md border-white/10">
-        <CardHeader className="pb-2.5">
-          <CardTitle className="font-display text-base font-bold text-foreground">
-            Controls
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2.5">
-          {onUndo && gameStatus === "playing" && (
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full min-h-[44px] bg-white/[0.03] border-white/15 text-foreground hover:bg-white/10"
-              onClick={onUndo}
-              disabled={!canUndo || isAiThinking}
-            >
-              Undo Move
-              {undosRemaining !== undefined && (
-                <span className="ml-2 text-xs text-muted-foreground">
-                  ({undosRemaining} left)
-                </span>
-              )}
-            </Button>
-          )}
+      {/* Action Controls */}
+      <div className="p-4 space-y-2">
+        {gameStatus === "finished" && onRestart && (
+          <button
+            type="button"
+            onClick={onRestart}
+            className="w-full min-h-[44px] rounded-md font-semibold text-sm flex items-center justify-center gap-2 btn-tactile-primary"
+          >
+            <RotateCcw className="w-4 h-4" />
+            New Game
+          </button>
+        )}
 
+        {onUndo && gameStatus === "playing" && (
+          <button
+            type="button"
+            onClick={onUndo}
+            disabled={!canUndo || isAiThinking}
+            className="w-full min-h-[42px] rounded-md font-medium text-sm flex items-center justify-center gap-2 btn-tactile-secondary disabled:opacity-45 disabled:cursor-not-allowed"
+          >
+            <Undo2 className="w-4 h-4" />
+            Takeback
+            {undosRemaining !== undefined && (
+              <span className="text-xs text-[#9b9995]">({undosRemaining})</span>
+            )}
+          </button>
+        )}
+
+        <div className="grid grid-cols-2 gap-2">
           {onDraw && gameStatus === "playing" && (
-            <Button
+            <button
               type="button"
-              variant="outline"
-              className="w-full min-h-[44px] bg-white/[0.03] border-white/15 text-foreground hover:bg-white/10"
               onClick={onDraw}
+              className="min-h-[40px] rounded-md text-xs font-medium flex items-center justify-center gap-1.5 bg-[#3c3a37] hover:bg-[#494743] text-[#e0dfdd] transition-colors"
             >
-              Offer Draw
-            </Button>
+              <Handshake className="w-3.5 h-3.5" />
+              Draw
+            </button>
           )}
 
           {gameStatus !== "finished" && onResign && (
-            <Button
+            <button
               type="button"
-              variant="destructive"
-              className="w-full min-h-[44px]"
               onClick={onResign}
               disabled={isAiThinking}
+              className={`min-h-[40px] rounded-md text-xs font-medium flex items-center justify-center gap-1.5 bg-[#3c3a37] hover:bg-[#d94c4c] text-[#e0dfdd] hover:text-white transition-colors disabled:opacity-45 ${
+                onDraw ? "" : "col-span-2"
+              }`}
             >
-              {showAbandon ? "Abandon Match" : "Resign"}
-            </Button>
+              <Flag className="w-3.5 h-3.5" />
+              {showAbandon ? "Abort" : "Resign"}
+            </button>
           )}
-
-          {gameStatus === "finished" && onRestart && (
-            <Button
-              type="button"
-              onClick={onRestart}
-              className="w-full min-h-[44px] bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold"
-            >
-              Play Again
-            </Button>
-          )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }

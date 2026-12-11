@@ -30,16 +30,16 @@ function BrandMark() {
   return (
     <Link
       href="/"
-      className="flex items-center gap-2.5 group min-h-[44px] py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded-lg"
+      className="flex items-center gap-2.5 min-h-[44px] py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#81b64c] rounded"
     >
       <span
         aria-hidden="true"
-        className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500/20 to-emerald-900/40 border border-emerald-400/30 shadow-inner"
+        className="relative flex h-7 w-7 items-center justify-center"
       >
-        <span className="h-4 w-4 rounded-full bg-slate-950 ring-1 ring-white/40 -mr-1.5 z-10 shadow" />
-        <span className="h-4 w-4 rounded-full bg-slate-100 ring-1 ring-slate-300 shadow" />
+        <span className="h-4 w-4 rounded-full bg-[#141414] border border-white/40 -mr-1.5 z-10" />
+        <span className="h-4 w-4 rounded-full bg-[#f0f0f0] border border-black/20" />
       </span>
-      <span className="font-display text-xl font-extrabold tracking-tight text-foreground group-hover:text-emerald-300 transition-colors">
+      <span className="text-lg font-bold tracking-tight text-white">
         Overturn
       </span>
     </Link>
@@ -51,60 +51,71 @@ function NavbarContent() {
   const user = useUser();
 
   return (
-    <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-md border-b border-white/[0.08] pt-[env(safe-area-inset-top,0px)]">
+    <header className="sticky top-0 z-40 bg-[#262421] border-b border-white/[0.08] pt-[env(safe-area-inset-top,0px)]">
       <nav
         aria-label="Main navigation"
         className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
       >
-        <div className="flex items-center justify-between h-16 sm:h-18 gap-4">
-          <div className="flex-shrink-0">
+        <div className="flex items-center justify-between h-14 gap-4">
+          <div className="flex items-center gap-6">
             <BrandMark />
+
+            <div className="hidden md:flex items-center gap-1">
+              <Link
+                href="/game/ai"
+                className={cn(
+                  "px-3 py-1.5 rounded text-sm font-medium transition-colors",
+                  pathname?.startsWith("/game")
+                    ? "bg-white/10 text-white"
+                    : "text-[#c3c2c0] hover:text-white hover:bg-white/[0.06]",
+                )}
+              >
+                Play
+              </Link>
+              <Link
+                href="/how-to-play"
+                className={cn(
+                  "px-3 py-1.5 rounded text-sm font-medium transition-colors",
+                  pathname === "/how-to-play"
+                    ? "bg-white/10 text-white"
+                    : "text-[#c3c2c0] hover:text-white hover:bg-white/[0.06]",
+                )}
+              >
+                Learn
+              </Link>
+              <Link
+                href="/leaderboard"
+                className={cn(
+                  "px-3 py-1.5 rounded text-sm font-medium transition-colors",
+                  pathname === "/leaderboard"
+                    ? "bg-white/10 text-white"
+                    : "text-[#c3c2c0] hover:text-white hover:bg-white/[0.06]",
+                )}
+              >
+                Leaderboard
+              </Link>
+            </div>
           </div>
 
-          {/* Desktop Friend Search */}
-          <div className="hidden lg:block flex-1 max-w-sm mx-4">
+          <div className="hidden lg:block flex-1 max-w-xs mx-4">
             <FriendSearch />
           </div>
 
-          {/* Desktop Navigation */}
           <div className="hidden md:flex items-center gap-2">
-            <Link
-              href="/how-to-play"
-              className={cn(
-                "px-3.5 py-2 rounded-lg text-sm font-medium transition-colors min-h-[40px] inline-flex items-center",
-                pathname === "/how-to-play"
-                  ? "bg-emerald-500/15 text-emerald-300 border border-emerald-400/30"
-                  : "text-muted-foreground hover:text-foreground hover:bg-white/[0.06]",
-              )}
-            >
-              How to Play
-            </Link>
-            <Link
-              href="/leaderboard"
-              className={cn(
-                "px-3.5 py-2 rounded-lg text-sm font-medium transition-colors min-h-[40px] inline-flex items-center",
-                pathname === "/leaderboard"
-                  ? "bg-amber-400/15 text-amber-200 border border-amber-400/30"
-                  : "text-muted-foreground hover:text-foreground hover:bg-white/[0.06]",
-              )}
-            >
-              Leaderboard
-            </Link>
-
             {user ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="ghost"
-                    className="gap-2 min-h-[40px] border border-white/10 bg-white/[0.03] hover:bg-white/[0.08]"
+                    className="gap-2 h-9 text-sm text-[#e0dfdd] hover:text-white hover:bg-white/[0.08]"
                   >
-                    <User className="h-4 w-4 text-emerald-400" />
+                    <User className="h-4 w-4" />
                     <span className="max-w-[140px] truncate">
                       {user.displayName || user.primaryEmail || "Profile"}
                     </span>
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuContent align="end" className="w-52 bg-[#262421] border-white/10">
                   <DropdownMenuLabel>My Account</DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild>
@@ -136,29 +147,35 @@ function NavbarContent() {
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <div className="flex items-center gap-2 ml-1">
-                <Button variant="ghost" asChild className="min-h-[40px]">
-                  <Link href="/auth/signin">Sign In</Link>
+              <>
+                <Button
+                  variant="ghost"
+                  asChild
+                  size="sm"
+                  className="text-[#e0dfdd] hover:text-white hover:bg-white/[0.08]"
+                >
+                  <Link href="/auth/signin">Log In</Link>
                 </Button>
                 <Button
                   asChild
-                  className="min-h-[40px] bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold"
+                  size="sm"
+                  className="bg-[#81b64c] hover:bg-[#95c660] text-white font-semibold"
                 >
                   <Link href="/auth/signup">Sign Up</Link>
                 </Button>
-              </div>
+              </>
             )}
           </div>
 
-          {/* Mobile Menu (accessible for both signed-in and guest users) */}
+          {/* Mobile Menu */}
           <div className="md:hidden flex items-center gap-1">
             {!user && (
               <Button
                 asChild
                 size="sm"
-                className="min-h-[44px] px-3.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold"
+                className="min-h-[40px] px-3 bg-[#81b64c] hover:bg-[#95c660] text-white font-semibold"
               >
-                <Link href="/auth/signin">Sign In</Link>
+                <Link href="/auth/signin">Log In</Link>
               </Button>
             )}
             <DropdownMenu>
@@ -167,18 +184,14 @@ function NavbarContent() {
                   variant="ghost"
                   size="icon"
                   aria-label="Open navigation menu"
-                  className="h-11 w-11"
+                  className="h-11 w-11 text-[#e0dfdd]"
                 >
-                  {user ? (
-                    <User className="h-5 w-5 text-emerald-400" />
-                  ) : (
-                    <Menu className="h-5 w-5" />
-                  )}
+                  {user ? <User className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuContent align="end" className="w-52 bg-[#262421] border-white/10">
                 <DropdownMenuLabel>
-                  {user ? user.displayName || "My Account" : "Navigation"}
+                  {user ? user.displayName || "My Account" : "Menu"}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
@@ -223,7 +236,7 @@ function NavbarContent() {
                     <DropdownMenuItem asChild>
                       <Link href="/auth/signin" className="cursor-pointer">
                         <LogIn className="mr-2 h-4 w-4" />
-                        Sign In
+                        Log In
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
@@ -247,15 +260,7 @@ export default function Navbar() {
   return (
     <Suspense
       fallback={
-        <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-md border-b border-white/[0.08]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <div className="w-32 h-8 bg-white/5 rounded-lg animate-pulse" />
-            <div className="flex items-center gap-2">
-              <div className="w-20 h-8 bg-white/5 rounded-lg animate-pulse" />
-              <div className="w-20 h-8 bg-white/5 rounded-lg animate-pulse" />
-            </div>
-          </div>
-        </header>
+        <header className="sticky top-0 z-40 bg-[#262421] border-b border-white/[0.08] h-14" />
       }
     >
       <NavbarContent />

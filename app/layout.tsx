@@ -2,7 +2,6 @@ import type React from "react";
 import { StackProvider, StackTheme } from "@stackframe/stack";
 import { stackClientApp } from "../stack/client";
 import type { Metadata, Viewport } from "next";
-import { Syne } from "next/font/google";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { Toaster } from "@/components/ui/toaster";
@@ -15,15 +14,8 @@ import Footer from "@/components/Footer";
 import { PwaRegister } from "@/components/pwa-register";
 import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from "@/lib/seo";
 
-const syne = Syne({
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
-  variable: "--font-syne",
-  display: "swap",
-});
-
 export const viewport: Viewport = {
-  themeColor: "#07090d",
+  themeColor: "#262421",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -156,7 +148,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${GeistSans.variable} ${GeistMono.variable} ${syne.variable}`}
+      className={`${GeistSans.variable} ${GeistMono.variable}`}
     >
       <head>
         <script

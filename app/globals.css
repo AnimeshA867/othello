@@ -4,46 +4,44 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: #07090d;
-  --foreground: #f4f6f8;
-  --card: #0e131b;
-  --card-foreground: #f4f6f8;
-  --popover: #0e131b;
-  --popover-foreground: #f4f6f8;
-  --primary: #10b981;
-  --primary-foreground: #031510;
-  --secondary: #151c27;
-  --secondary-foreground: #e5eaf0;
-  --muted: #141b25;
-  --muted-foreground: #94a3b8;
-  --accent: #1b2533;
-  --accent-foreground: #f8fafc;
-  --destructive: #ef4444;
-  --destructive-foreground: #fef2f2;
-  --border: rgba(255, 255, 255, 0.09);
+  --background: #302e2b;
+  --foreground: #ffffff;
+  --card: #262421;
+  --card-foreground: #ffffff;
+  --popover: #262421;
+  --popover-foreground: #ffffff;
+  --primary: #81b64c;
+  --primary-foreground: #ffffff;
+  --secondary: #3c3a37;
+  --secondary-foreground: #f0f0f0;
+  --muted: #383633;
+  --muted-foreground: #b3b1ad;
+  --accent: #3f3d3a;
+  --accent-foreground: #ffffff;
+  --destructive: #d94c4c;
+  --destructive-foreground: #ffffff;
+  --border: rgba(255, 255, 255, 0.1);
   --input: rgba(255, 255, 255, 0.14);
-  --ring: #10b981;
-  --gold: #d4af37;
-  --chart-1: #10b981;
-  --chart-2: #d4af37;
-  --chart-3: #38bdf8;
+  --ring: #81b64c;
+  --chart-1: #81b64c;
+  --chart-2: #e5a93b;
+  --chart-3: #4ea1d3;
   --chart-4: #a78bfa;
-  --chart-5: #f43f5e;
-  --sidebar: #0b1017;
-  --sidebar-foreground: #f4f6f8;
-  --sidebar-primary: #10b981;
-  --sidebar-primary-foreground: #031510;
-  --sidebar-accent: #151c27;
-  --sidebar-accent-foreground: #f4f6f8;
-  --sidebar-border: rgba(255, 255, 255, 0.09);
-  --sidebar-ring: #10b981;
-  --radius: 0.75rem;
+  --chart-5: #d94c4c;
+  --sidebar: #262421;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #81b64c;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #3c3a37;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-ring: #81b64c;
+  --radius: 0.5rem;
 }
 
 @theme inline {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
-  --font-display: var(--font-syne), var(--font-geist-sans), ui-sans-serif, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -63,15 +61,14 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-gold: var(--gold);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
   --radius-xl: calc(var(--radius) + 4px);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
@@ -98,26 +95,6 @@
 }
 
 @layer utilities {
-  .font-display {
-    font-family: var(--font-display);
-  }
-
-  .bg-obsidian-mesh {
-    background-color: #07090d;
-    background-image:
-      radial-gradient(ellipse 80% 50% at 50% -15%, rgba(16, 185, 129, 0.14), transparent 65%),
-      radial-gradient(ellipse 60% 45% at 85% 95%, rgba(212, 175, 55, 0.08), transparent 60%),
-      linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
-  }
-
-  .felt-surface {
-    background-image:
-      radial-gradient(circle at 30% 25%, rgba(16, 185, 129, 0.16), transparent 60%),
-      linear-gradient(145deg, #0d3d2f 0%, #08281f 55%, #061e18 100%);
-  }
-
   .perspective-disc {
     perspective: 700px;
   }
@@ -131,19 +108,32 @@
     -webkit-backface-visibility: hidden;
   }
 
-  .gradient-text {
-    background: linear-gradient(135deg, #f8fafc 0%, #a7f3d0 55%, #d4af37 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+  /* Tactile Chess.com-style raised buttons */
+  .btn-tactile-primary {
+    background-color: #81b64c;
+    color: #ffffff;
+    border-bottom: 4px solid #45753c;
+    transition: background-color 0.12s ease, transform 0.08s ease;
+  }
+  .btn-tactile-primary:hover {
+    background-color: #95c660;
+  }
+  .btn-tactile-primary:active {
+    transform: translateY(2px);
+    border-bottom-width: 2px;
   }
 
-  .hover-lift {
-    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+  .btn-tactile-secondary {
+    background-color: #3c3a37;
+    color: #ffffff;
+    border-bottom: 4px solid #262421;
+    transition: background-color 0.12s ease, transform 0.08s ease;
   }
-
-  .hover-lift:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+  .btn-tactile-secondary:hover {
+    background-color: #494743;
+  }
+  .btn-tactile-secondary:active {
+    transform: translateY(2px);
+    border-bottom-width: 2px;
   }
 }

@@ -1245,8 +1245,8 @@ export default function RankedGamePage() {
           </div>
           <div className="flex flex-col gap-3">
             <Link href="/auth/signin" className="w-full">
-              <Button className="w-full min-h-[44px] bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold">
-                Sign In
+              <Button className="w-full min-h-[44px] bg-[#81b64c] hover:bg-[#95c660] text-white font-semibold">
+                Log In
               </Button>
             </Link>
             <Link href="/auth/signup" className="w-full">
@@ -1273,8 +1273,8 @@ export default function RankedGamePage() {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-obsidian-mesh relative">
-      <div className="flex flex-col lg:flex-row min-h-[100dvh] relative z-10">
+    <div className="min-h-[100dvh] bg-[#302e2b] relative">
+      <div className="max-w-6xl mx-auto flex flex-col lg:flex-row min-h-[100dvh] relative z-10">
         <div className="flex-1 flex items-start justify-center p-4 md:p-8">
           <div className="w-full max-w-3xl">
             <div className="mb-6 text-center">
