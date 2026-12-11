@@ -38,7 +38,6 @@ export default function LeaderboardPage() {
       const response = await fetch("/api/leaderboard");
       if (response.ok) {
         const data = await response.json();
-        console.log("Leaderboard data:", data); // Debug log
         setLeaderboard(data);
       } else {
         const errorData = await response.json();
@@ -55,23 +54,25 @@ export default function LeaderboardPage() {
   const getRankIcon = (rank: number) => {
     switch (rank) {
       case 1:
-        return <Trophy className="w-6 h-6 text-yellow-500" />;
+        return <Trophy className="w-6 h-6 text-amber-400 mx-auto" />;
       case 2:
-        return <Medal className="w-6 h-6 text-gray-400" />;
+        return <Medal className="w-6 h-6 text-slate-300 mx-auto" />;
       case 3:
-        return <Award className="w-6 h-6 text-orange-600" />;
+        return <Award className="w-6 h-6 text-amber-600 mx-auto" />;
       default:
-        return <span className="text-muted-foreground font-bold">#{rank}</span>;
+        return <span className="text-muted-foreground font-mono font-bold">#{rank}</span>;
     }
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-[100dvh] bg-obsidian-mesh">
       <Navbar />
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold mb-2">Global Leaderboard</h1>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold mb-2">
+            Global Leaderboard
+          </h1>
           <p className="text-muted-foreground">
             Top players ranked by ELO rating
           </p>
@@ -117,15 +118,15 @@ export default function LeaderboardPage() {
                       player.rank <= 3 ? "bg-accent/30" : "bg-card"
                     }`}
                   >
-                    <div className="flex items-center gap-4 flex-1">
-                      <div className="w-12 text-center">
+                    <div className="flex items-center gap-4 flex-1 min-w-0">
+                      <div className="w-12 text-center shrink-0">
                         {getRankIcon(player.rank)}
                       </div>
-                      <div className="flex-1">
-                        <div className="font-semibold text-lg">
+                      <div className="flex-1 min-w-0">
+                        <div className="font-semibold text-base sm:text-lg truncate">
                           {player.displayName}
                         </div>
-                        <div className="text-sm text-muted-foreground">
+                        <div className="text-xs sm:text-sm text-muted-foreground truncate">
                           @{player.username}
                         </div>
                       </div>
@@ -165,7 +166,7 @@ export default function LeaderboardPage() {
             )}
           </CardContent>
         </Card>
-      </div>
+      </main>
     </div>
   );
 }

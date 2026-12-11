@@ -13,7 +13,7 @@ import {
 import { ArrowLeft, User, Bell, Shield, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useToast } from "@/hooks/use-toast";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -30,8 +30,13 @@ export default function SettingsPage() {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  useEffect(() => {
+    if (!user) {
+      router.push("/auth/signin");
+    }
+  }, [user, router]);
+
   if (!user) {
-    router.push("/auth/signin");
     return null;
   }
 
@@ -102,14 +107,14 @@ export default function SettingsPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
-                <label className="text-sm text-gray-400">Display Name</label>
-                <p className="text-white font-medium">
+                <p className="text-sm text-muted-foreground">Display Name</p>
+                <p className="text-foreground font-medium">
                   {user.displayName || "Not set"}
                 </p>
               </div>
               <div>
-                <label className="text-sm text-gray-400">Email</label>
-                <p className="text-white font-medium">
+                <p className="text-sm text-muted-foreground">Email</p>
+                <p className="text-foreground font-medium">
                   {user.primaryEmail || "Not set"}
                 </p>
               </div>
@@ -135,8 +140,8 @@ export default function SettingsPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="text-gray-400 text-sm mb-4">
-                Notification settings coming soon. You'll be able to customize
+              <p className="text-muted-foreground text-sm mb-4">
+                Notification settings coming soon. You&apos;ll be able to customize
                 game alerts, achievement notifications, and more.
               </p>
             </CardContent>

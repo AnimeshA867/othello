@@ -96,6 +96,13 @@ export default function ProfilePage() {
         });
         setIsEditing(false);
         fetchProfile();
+      } else {
+        const err = await response.json().catch(() => ({}));
+        toast({
+          title: "Update failed",
+          description: err.error || "Could not save your profile changes.",
+          variant: "destructive",
+        });
       }
     } catch (error) {
       toast({
@@ -123,7 +130,7 @@ export default function ProfilePage() {
   if (!user || !reduxUser.username || !gameStats) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-background">
-        <h1 className="text-4xl font-bold mb-2">Something's Wrong</h1>
+        <h1 className="text-4xl font-bold mb-2">Something&apos;s Wrong</h1>
         <p className="text-muted-foreground mb-6">
           Unable to load your profile. Please try signing in again.
         </p>
@@ -153,42 +160,51 @@ export default function ProfilePage() {
         {/* Profile Header */}
         <Card className="mb-8">
           <CardHeader>
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-4">
-                <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center relative rounded-full overflow-hidden">
-                  <Image
-                    src={reduxUser.avatarUrl || "/default-avatar.png"}
-                    alt={reduxUser.username}
-                    height={100}
-                    width={100}
-                    className="object-cover"
-                  />
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+              <div className="flex items-center gap-4 min-w-0">
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center relative overflow-hidden shrink-0">
+                  {reduxUser.avatarUrl ? (
+                    <Image
+                      src={reduxUser.avatarUrl}
+                      alt={reduxUser.username}
+                      height={100}
+                      width={100}
+                      className="object-cover w-full h-full"
+                    />
+                  ) : (
+                    <span className="font-display text-2xl font-bold text-emerald-300">
+                      {(reduxUser.displayName || reduxUser.username || "P")
+                        .charAt(0)
+                        .toUpperCase()}
+                    </span>
+                  )}
                 </div>
-                <div>
-                  <CardTitle className="text-3xl">
-                    {reduxUser.displayName || user.displayName}
-                  </CardTitle>
-                  <CardDescription className="text-lg">
+                <div className="min-w-0">
+                  <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground truncate">
+                    {reduxUser.displayName || user.displayName || reduxUser.username}
+                  </h1>
+                  <CardDescription className="text-base truncate">
                     @{reduxUser.username}
                   </CardDescription>
-                  <div className="mt-2">
-                    <Badge variant="secondary" className="text-sm">
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Badge variant="secondary" className="text-xs sm:text-sm">
                       {gameStats.rank}
                     </Badge>
-                    <Badge variant="outline" className="ml-2">
+                    <Badge variant="outline" className="border-amber-400/30 text-amber-300">
                       ELO: {gameStats.eloRating}
                     </Badge>
                   </div>
                 </div>
               </div>
               <Button
-                onClick={() => setIsEditing(!isEditing)}
-                variant={isEditing ? "outline" : "default"}
+                onClick={() => (isEditing ? handleSave() : setIsEditing(true))}
+                variant={isEditing ? "default" : "outline"}
+                className="min-h-[44px] shrink-0"
               >
                 {isEditing ? (
                   <>
                     <Save className="w-4 h-4 mr-2" />
-                    Save
+                    Save Changes
                   </>
                 ) : (
                   <>

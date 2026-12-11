@@ -1243,24 +1243,24 @@ export default function RankedGamePage() {
               track your ELO rating!
             </p>
           </div>
-          <div className="space-y-8">
-            <Link href="/sign-in">
-              <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white">
+          <div className="flex flex-col gap-3">
+            <Link href="/auth/signin" className="w-full">
+              <Button className="w-full min-h-[44px] bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold">
                 Sign In
               </Button>
             </Link>
-            <Link href="/sign-up">
+            <Link href="/auth/signup" className="w-full">
               <Button
                 variant="outline"
-                className="w-full bg-transparent border-white/30 text-white hover:bg-white/10 hover:text-white"
+                className="w-full min-h-[44px] bg-transparent border-white/20 text-foreground hover:bg-white/10"
               >
                 Create Account
               </Button>
             </Link>
-            <Link href="/">
+            <Link href="/" className="w-full">
               <Button
                 variant="ghost"
-                className="w-full text-gray-400 hover:text-white"
+                className="w-full min-h-[44px] text-muted-foreground hover:text-foreground"
               >
                 <ArrowLeft className="w-4 h-4 mr-2" />
                 Back to Home
@@ -1273,18 +1273,8 @@ export default function RankedGamePage() {
   }
 
   return (
-    <div className="min-h-screen bg-black relative">
-      <div
-        className="absolute inset-0 w-full h-full"
-        style={{
-          backgroundImage: `
-            linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px), 
-            linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px)
-          `,
-          backgroundSize: "40px 40px",
-        }}
-      ></div>
-      <div className="flex flex-col lg:flex-row min-h-[calc(100vh-4rem)] relative z-10">
+    <div className="min-h-[100dvh] bg-obsidian-mesh relative">
+      <div className="flex flex-col lg:flex-row min-h-[100dvh] relative z-10">
         <div className="flex-1 flex items-start justify-center p-4 md:p-8">
           <div className="w-full max-w-3xl">
             <div className="mb-6 text-center">
@@ -1326,9 +1316,10 @@ export default function RankedGamePage() {
                   {!isSearching && (
                     <Button
                       variant="ghost"
-                      size="sm"
+                      size="icon"
+                      aria-label="Find new match"
                       onClick={handleRestart}
-                      className="text-gray-300 hover:text-white"
+                      className="h-11 w-11 text-muted-foreground hover:text-foreground"
                       disabled={gameMode === "ai" && isAiThinking}
                     >
                       <RotateCcw className="w-4 h-4" />
@@ -1416,10 +1407,10 @@ export default function RankedGamePage() {
               >
                 {drawOfferedByPlayer ? "Draw Offered..." : "Offer Draw"}
               </Button> */}
-              {moveCount < 2 && (
+              {Math.max(0, moveCount - 4) < 2 && (
                 <Button
                   variant="outline"
-                  className="w-full bg-transparent border-red-500/30 text-red-400 hover:bg-red-500 hover:text-white"
+                  className="w-full min-h-[44px] bg-transparent border-red-500/30 text-red-400 hover:bg-red-500 hover:text-white"
                   onClick={confirmResign}
                 >
                   Abort Match
@@ -1458,8 +1449,8 @@ export default function RankedGamePage() {
                   {eloChange > 0 ? "+" : ""}
                   {eloChange}
                 </p>
-                <p className="text-xs text-gray-400 mt-1">
-                  New Rating: {userElo + (eloChange || 0)}
+                <p className="text-xs text-muted-foreground mt-1">
+                  New Rating: {userElo}
                 </p>
               </div>
             )}
@@ -1473,7 +1464,7 @@ export default function RankedGamePage() {
               <Button
                 size="sm"
                 className="w-full"
-                onClick={() => router.push("/handler/sign-in")}
+                onClick={() => router.push("/auth/signin")}
               >
                 Sign In to Track Progress
               </Button>
@@ -1518,8 +1509,8 @@ export default function RankedGamePage() {
                   {eloChange > 0 ? "+" : ""}
                   {eloChange}
                 </p>
-                <p className="text-sm text-gray-400 mt-2">
-                  New Rating: {userElo + eloChange}
+                <p className="text-sm text-muted-foreground mt-2">
+                  New Rating: {userElo}
                 </p>
               </div>
             </div>
@@ -1537,7 +1528,10 @@ export default function RankedGamePage() {
       </Dialog>
 
       {/* Draw Offer Dialog */}
-      <Dialog open={showDrawOfferDialog} onOpenChange={setShowDrawOfferDialog}>
+      <Dialog
+        open={showDrawOfferDialog}
+        onOpenChange={(open) => dispatch(setShowDrawOfferDialog(open))}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Draw Offered</DialogTitle>
@@ -1587,7 +1581,7 @@ export default function RankedGamePage() {
             </DialogTitle>
             <DialogDescription>
               {canAbandon
-                ? "Are you sure you want to abandon this match? The abandon will be recorded, but you won't lose ELO."
+                ? "Are you sure you want to abandon this match? Early abandons (within the first 2 moves) do not incur an ELO penalty."
                 : `Are you sure you want to resign? ${user ? "This will result in an ELO loss." : ""
                 }`}
             </DialogDescription>

@@ -3,16 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Copy, Users, Lock } from "lucide-react";
-import { useState } from "react";
+import { Copy, Lock } from "lucide-react";
 
 interface GameSidebarProps {
   currentPlayer: "black" | "white";
@@ -30,28 +21,21 @@ interface GameSidebarProps {
   isAiThinking?: boolean;
   onDraw?: () => void;
   onRestart?: () => void;
-  // AI mode props
   difficulty?: "easy" | "medium" | "hard";
   onDifficultyChange?: (difficulty: "easy" | "medium" | "hard") => void;
-  // Friend mode props
   roomId?: string;
   onCopyRoomId?: () => void;
   onJoinRoom?: (roomId: string) => void;
-  // Ranked mode props
   playerElo?: number;
-  // Auth state
   isAuthenticated?: boolean;
-  // Abandon mode (when both players have moved)
   showAbandon?: boolean;
-  // Undo tracking
   undosRemaining?: number;
-  // Whether the game has actually started (moves have been made)
   gameHasStarted?: boolean;
 }
 
 export function GameSidebar({
   currentPlayer,
-  playerColor,
+  playerColor = null,
   blackScore,
   whiteScore,
   playerName,
@@ -68,223 +52,173 @@ export function GameSidebar({
   onDifficultyChange,
   roomId,
   onCopyRoomId,
-  onJoinRoom,
   playerElo,
   isAuthenticated = true,
   showAbandon = false,
   undosRemaining,
   gameHasStarted = false,
 }: GameSidebarProps) {
-  const [showJoinDialog, setShowJoinDialog] = useState(false);
-  const [joinRoomId, setJoinRoomId] = useState("");
+  const blackLabel =
+    playerColor === null
+      ? "Waiting..."
+      : playerColor === "black"
+        ? playerName || "You"
+        : opponentName;
 
-  const handleResign = () => {
-    onResign?.();
-  };
-
-  const handleUndo = () => {
-    onUndo?.();
-  };
-
-  const handleJoinRoom = () => {
-    if (joinRoomId.trim()) {
-      onJoinRoom?.(joinRoomId.trim());
-      setShowJoinDialog(false);
-      setJoinRoomId("");
-    }
-  };
+  const whiteLabel =
+    playerColor === null
+      ? "Opponent"
+      : playerColor === "white"
+        ? playerName || "You"
+        : opponentName;
 
   return (
-    <div className="space-y-4 lg:space-y-6 h-full overflow-y-auto">
-      {/* Players */}
-      <Card className="bg-white/10 backdrop-blur-sm border-white/20 transition-all duration-300 hover:bg-white/15">
-        <CardHeader className="pb-2 lg:pb-3">
-          <CardTitle className="text-white text-base lg:text-lg">
-            Players
+    <div className="space-y-4 h-full overflow-y-auto pr-0.5">
+      {/* Players & Score */}
+      <Card className="bg-card/85 backdrop-blur-md border-white/10">
+        <CardHeader className="pb-2.5">
+          <CardTitle className="font-display text-base font-bold text-foreground">
+            Match Standing
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-2 lg:space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 lg:gap-3">
-              <div
-                className="w-5 h-5 lg:w-6 lg:h-6 rounded-full bg-black border-2 border-gray-300"
-                style={{
-                  boxShadow:
-                    "0 4px 8px rgba(0, 0, 0, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.1)",
-                }}
-              />
-              <span className="text-white font-medium text-sm lg:text-base">
-                {playerColor === null
-                  ? "Waiting for assignment"
-                  : playerColor === "black"
-                    ? playerName || "You"
-                    : opponentName}
+        <CardContent className="space-y-2.5">
+          {/* Black Row */}
+          <div
+            className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border transition-colors ${
+              currentPlayer === "black" && gameStatus !== "finished"
+                ? "bg-emerald-500/10 border-emerald-400/35"
+                : "bg-white/[0.03] border-white/[0.06]"
+            }`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="h-5 w-5 rounded-full shrink-0 bg-slate-950 ring-1 ring-white/40 shadow" />
+              <span className="text-sm font-medium text-foreground truncate">
+                {blackLabel}
               </span>
+              {currentPlayer === "black" && gameStatus !== "finished" && (
+                <Badge className="bg-amber-400/20 text-amber-200 border border-amber-400/30 text-[10px] px-1.5 py-0 shrink-0">
+                  {playerColor === "black" ? "Your Turn" : "Turn"}
+                </Badge>
+              )}
             </div>
-            {playerColor &&
-              currentPlayer === playerColor &&
-              gameStatus !== "finished" && (
-                <Badge
-                  variant="secondary"
-                  className="bg-yellow-500 text-black animate-pulse text-xs lg:text-sm"
-                >
-                  Your Turn
-                </Badge>
-              )}
-            {playerColor === "white" &&
-              currentPlayer !== playerColor &&
-              gameStatus !== "finished" && (
-                <Badge
-                  variant="secondary"
-                  className="bg-yellow-500 text-black animate-pulse text-xs lg:text-sm"
-                >
-                  Their Turn
-                </Badge>
-              )}
+            <span className="font-mono font-bold text-lg tabular-nums text-foreground shrink-0">
+              {blackScore}
+            </span>
           </div>
 
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 lg:gap-3">
-              <div
-                className="w-5 h-5 lg:w-6 lg:h-6 rounded-full bg-white border-2 border-gray-300"
-                style={{
-                  boxShadow:
-                    "0 4px 8px rgba(0, 0, 0, 0.2), inset 0 1px 2px rgba(0, 0, 0, 0.1)",
-                }}
-              />
-              <span className="text-white font-medium text-sm lg:text-base">
-                {playerColor === null
-                  ? "Opponent"
-                  : playerColor === "white"
-                    ? playerName || "You"
-                    : opponentName}
+          {/* White Row */}
+          <div
+            className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border transition-colors ${
+              currentPlayer === "white" && gameStatus !== "finished"
+                ? "bg-emerald-500/10 border-emerald-400/35"
+                : "bg-white/[0.03] border-white/[0.06]"
+            }`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="h-5 w-5 rounded-full shrink-0 bg-slate-100 ring-1 ring-slate-300 shadow" />
+              <span className="text-sm font-medium text-foreground truncate">
+                {whiteLabel}
               </span>
+              {currentPlayer === "white" && gameStatus !== "finished" && (
+                <Badge className="bg-amber-400/20 text-amber-200 border border-amber-400/30 text-[10px] px-1.5 py-0 shrink-0">
+                  {playerColor === "white" ? "Your Turn" : "Turn"}
+                </Badge>
+              )}
             </div>
-            {playerColor === "white" && currentPlayer === playerColor && (
-              <Badge
-                variant="secondary"
-                className="bg-yellow-500 text-black animate-pulse text-xs lg:text-sm"
-              >
-                Your Turn
-              </Badge>
-            )}
-            {playerColor && currentPlayer !== playerColor && (
-              <Badge
-                variant="secondary"
-                className="bg-yellow-500 text-black animate-pulse text-xs lg:text-sm"
-              >
-                Their Turn
-              </Badge>
-            )}
+            <span className="font-mono font-bold text-lg tabular-nums text-foreground shrink-0">
+              {whiteScore}
+            </span>
           </div>
         </CardContent>
       </Card>
 
-      {/* Score */}
-      <Card className="bg-white/10 backdrop-blur-sm border-white/20 transition-all duration-300 hover:bg-white/15">
-        <CardHeader className="pb-2 lg:pb-3">
-          <CardTitle className="text-white text-base lg:text-lg">
-            Score
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-2 lg:space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 lg:gap-3">
-                <div
-                  className="w-4 h-4 rounded-full bg-black"
-                  style={{
-                    boxShadow:
-                      "0 4px 8px rgba(0, 0, 0, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.1)",
-                  }}
-                />
-                <span className="text-white text-sm lg:text-base">Black</span>
-              </div>
-              <span className="text-white font-bold text-xl lg:text-xl transition-all duration-300">
-                {blackScore}
-              </span>
+      {/* Room Code (Friend / Ranked) */}
+      {roomId && onCopyRoomId && (
+        <Card className="bg-card/85 backdrop-blur-md border-white/10">
+          <CardContent className="p-3.5 flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                Room Code
+              </p>
+              <p className="font-mono text-base font-bold text-emerald-300 tracking-widest">
+                {roomId}
+              </p>
             </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onCopyRoomId}
+              aria-label="Copy room code"
+              className="min-h-[40px] border-white/15 bg-white/[0.04] hover:bg-white/10"
+            >
+              <Copy className="h-4 w-4 mr-1.5" />
+              Copy
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 lg:gap-3">
-                <div
-                  className="w-4 h-4 rounded-full bg-white"
-                  style={{
-                    boxShadow:
-                      "0 4px 8px rgba(0, 0, 0, 0.2), inset 0 1px 2px rgba(0, 0, 0, 0.1)",
-                  }}
-                />
-                <span className="text-white text-sm lg:text-base">White</span>
-              </div>
-              <span className="text-white font-bold text-xl lg:text-xl transition-all duration-300">
-                {whiteScore}
-              </span>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Ranked Stats */}
-      {gameMode === "ranked" && playerElo && (
-        <Card className="bg-white/10 backdrop-blur-sm border-white/20 transition-all duration-300 hover:bg-white/15">
-          <CardHeader className="pb-2 lg:pb-3">
-            <CardTitle className="text-white text-base lg:text-lg">
-              Your Rating
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center justify-center">
-              <div className="text-center">
-                <div className="text-3xl font-bold text-yellow-400 mb-1">
-                  {playerElo}
-                </div>
-                <div className="text-xs text-gray-400">ELO Rating</div>
-              </div>
-            </div>
+      {/* Ranked ELO Card */}
+      {gameMode === "ranked" && playerElo !== undefined && (
+        <Card className="bg-card/85 backdrop-blur-md border-amber-400/20">
+          <CardContent className="p-4 text-center">
+            <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-1">
+              Your ELO Rating
+            </p>
+            <p className="font-display text-3xl font-extrabold text-amber-300 tabular-nums">
+              {playerElo}
+            </p>
           </CardContent>
         </Card>
       )}
 
       {/* AI Difficulty Selector */}
       {gameMode === "ai" && onDifficultyChange && (
-        <Card className="bg-white/10 backdrop-blur-sm border-white/20 transition-all duration-300 hover:bg-white/15">
-          <CardHeader className="pb-2 lg:pb-3">
-            <CardTitle className="text-white text-base lg:text-lg">
+        <Card className="bg-card/85 backdrop-blur-md border-white/10">
+          <CardHeader className="pb-2.5">
+            <CardTitle className="font-display text-base font-bold text-foreground">
               AI Difficulty
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             <div className="grid grid-cols-3 gap-2">
               <Button
+                type="button"
                 variant={difficulty === "easy" ? "default" : "outline"}
-                className={`text-xs lg:text-sm transition-all duration-300 ${difficulty === "easy"
-                  ? "bg-green-600 hover:bg-green-700 text-white"
-                  : "bg-transparent border-white/30 text-white hover:bg-white/20"
-                  }`}
+                className={`min-h-[40px] text-xs font-semibold ${
+                  difficulty === "easy"
+                    ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950"
+                    : "bg-transparent border-white/15 text-foreground hover:bg-white/10"
+                }`}
                 onClick={() => onDifficultyChange("easy")}
                 disabled={gameHasStarted && gameStatus !== "finished"}
               >
                 Easy
               </Button>
               <Button
+                type="button"
                 variant={difficulty === "medium" ? "default" : "outline"}
-                className={`text-xs lg:text-sm transition-all duration-300 ${difficulty === "medium"
-                  ? "bg-yellow-600 hover:bg-yellow-700 text-white"
-                  : "bg-transparent border-white/30 text-white hover:bg-white/20"
-                  }`}
+                className={`min-h-[40px] text-xs font-semibold ${
+                  difficulty === "medium"
+                    ? "bg-amber-400 hover:bg-amber-300 text-slate-950"
+                    : "bg-transparent border-white/15 text-foreground hover:bg-white/10"
+                }`}
                 onClick={() => onDifficultyChange("medium")}
                 disabled={gameHasStarted && gameStatus !== "finished"}
               >
                 Medium
               </Button>
               <Button
+                type="button"
                 variant={difficulty === "hard" ? "default" : "outline"}
-                className={`text-xs lg:text-sm transition-all duration-300 relative ${difficulty === "hard"
-                  ? "bg-red-600 hover:bg-red-700 text-white"
-                  : !isAuthenticated
-                    ? "bg-transparent border-white/30 text-white/50 cursor-not-allowed"
-                    : "bg-transparent border-white/30 text-white hover:bg-white/20"
-                  }`}
+                className={`min-h-[40px] text-xs font-semibold ${
+                  difficulty === "hard"
+                    ? "bg-rose-500 hover:bg-rose-400 text-white"
+                    : !isAuthenticated
+                      ? "bg-transparent border-white/10 text-muted-foreground cursor-not-allowed"
+                      : "bg-transparent border-white/15 text-foreground hover:bg-white/10"
+                }`}
                 onClick={() => onDifficultyChange("hard")}
                 disabled={
                   (gameHasStarted && gameStatus !== "finished") ||
@@ -296,13 +230,13 @@ export function GameSidebar({
               </Button>
             </div>
             {!isAuthenticated && (
-              <p className="text-xs text-yellow-400 text-center mt-2">
-                🔒 Sign in to unlock hard difficulty
+              <p className="text-xs text-amber-300/90 text-center pt-1">
+                Sign in to unlock Hard difficulty
               </p>
             )}
             {gameHasStarted && gameStatus !== "finished" && (
-              <p className="text-xs text-gray-400 text-center mt-2">
-                Resign or finish the game to change difficulty
+              <p className="text-xs text-muted-foreground text-center pt-1">
+                Finish or resign to switch difficulty
               </p>
             )}
           </CardContent>
@@ -310,124 +244,64 @@ export function GameSidebar({
       )}
 
       {/* Game Controls */}
-      <Card className="bg-white/10 backdrop-blur-sm border-white/20 transition-all duration-300 hover:bg-white/15">
-        <CardHeader className="pb-2 lg:pb-3">
-          <CardTitle className="text-white text-base lg:text-lg">
-            Game Controls
+      <Card className="bg-card/85 backdrop-blur-md border-white/10">
+        <CardHeader className="pb-2.5">
+          <CardTitle className="font-display text-base font-bold text-foreground">
+            Controls
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-2 lg:space-y-3">
+        <CardContent className="space-y-2.5">
           {onUndo && gameStatus === "playing" && (
             <Button
+              type="button"
               variant="outline"
-              className="w-full bg-transparent border-white/30 text-white hover:bg-white/20 hover:text-white transition-all duration-300 transform hover:scale-105 text-sm lg:text-base"
-              onClick={handleUndo}
+              className="w-full min-h-[44px] bg-white/[0.03] border-white/15 text-foreground hover:bg-white/10"
+              onClick={onUndo}
               disabled={!canUndo || isAiThinking}
             >
               Undo Move
               {undosRemaining !== undefined && (
-                <span className="ml-2 text-xs opacity-70">
+                <span className="ml-2 text-xs text-muted-foreground">
                   ({undosRemaining} left)
                 </span>
               )}
             </Button>
           )}
 
-          {gameStatus !== "finished" && (
+          {onDraw && gameStatus === "playing" && (
             <Button
-              variant="destructive"
-              className="w-full transition-all duration-300 transform hover:scale-105 text-sm lg:text-base"
-              onClick={handleResign}
-              disabled={isAiThinking}
-            >
-              {showAbandon ? "Abandon" : "Resign"}
-            </Button>
-          )}
-          {gameStatus == "finished" && (
-            <Button
-              onClick={onRestart}
+              type="button"
               variant="outline"
-              className="w-full bg-transparent border-white/30 text-white hover:bg-white/20 hover:text-white transition-all duration-300 transform hover:scale-105 text-sm lg:text-base"
-            >
-              Play Again
-            </Button>
-          )}
-          {onDraw && (
-            <Button
-              variant="outline"
-              className="w-full mt-4 bg-transparent border-white/30 text-white hover:bg-white/20 hover:text-white"
+              className="w-full min-h-[44px] bg-white/[0.03] border-white/15 text-foreground hover:bg-white/10"
               onClick={onDraw}
             >
               Offer Draw
             </Button>
           )}
+
+          {gameStatus !== "finished" && onResign && (
+            <Button
+              type="button"
+              variant="destructive"
+              className="w-full min-h-[44px]"
+              onClick={onResign}
+              disabled={isAiThinking}
+            >
+              {showAbandon ? "Abandon Match" : "Resign"}
+            </Button>
+          )}
+
+          {gameStatus === "finished" && onRestart && (
+            <Button
+              type="button"
+              onClick={onRestart}
+              className="w-full min-h-[44px] bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold"
+            >
+              Play Again
+            </Button>
+          )}
         </CardContent>
       </Card>
-
-      {/* Game Info */}
-      <Card className="bg-white/10 backdrop-blur-sm border-white/20 transition-all duration-300 hover:bg-white/15">
-        <CardHeader className="pb-2 lg:pb-3">
-          <CardTitle className="text-white text-base lg:text-lg">
-            Game Info
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-2 text-xs lg:text-sm text-gray-300">
-            <div className="flex justify-between">
-              <span>Mode:</span>
-              <span className="capitalize">{gameMode}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Status:</span>
-              <span className="capitalize">{gameStatus}</span>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Join Room Dialog */}
-      <Dialog open={showJoinDialog} onOpenChange={setShowJoinDialog}>
-        <DialogContent className="bg-gradient-to-br from-gray-900 to-gray-800 border-white/20">
-          <DialogHeader>
-            <DialogTitle className="text-white text-xl">Join Room</DialogTitle>
-            <DialogDescription className="text-gray-400">
-              Enter the Room ID shared by your friend to join their game.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 mt-4">
-            <Input
-              placeholder="Enter Room ID"
-              value={joinRoomId}
-              onChange={(e) => setJoinRoomId(e.target.value)}
-              className="bg-white/5 border-white/20 text-white placeholder:text-gray-500"
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  handleJoinRoom();
-                }
-              }}
-            />
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                className="flex-1 bg-transparent border-white/30 text-white hover:bg-white/10"
-                onClick={() => {
-                  setShowJoinDialog(false);
-                  setJoinRoomId("");
-                }}
-              >
-                Cancel
-              </Button>
-              <Button
-                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white"
-                onClick={handleJoinRoom}
-                disabled={!joinRoomId.trim()}
-              >
-                Join
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
