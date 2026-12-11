@@ -31,7 +31,7 @@ export interface Room {
   players: Player[];
   rankSetType: "beginner" | "intermediate" | "advanced" | "custom";
   status: "waiting" | "active" | "finished";
-
+  isPrivate?: boolean;
   gameState: GameState;
   createdAt: Date;
 }
@@ -247,6 +247,8 @@ export function makeMove(
     lastMove: { row, col },
     isGameOver,
     winner,
+    drawOfferedBy: null,
+    rematchOfferedBy: null,
     moveHistory,
   };
 }
@@ -256,6 +258,17 @@ export function isValidMove(
   row: number,
   col: number,
 ): boolean {
+  if (gameState.isGameOver) return false;
+  if (
+    !Number.isInteger(row) ||
+    !Number.isInteger(col) ||
+    row < 0 ||
+    row >= 8 ||
+    col < 0 ||
+    col >= 8
+  ) {
+    return false;
+  }
   return gameState.validMoves.some(
     (move) => move.row === row && move.col === col,
   );

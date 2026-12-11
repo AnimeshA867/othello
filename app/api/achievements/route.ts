@@ -1,9 +1,10 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { stackServerApp } from "@/lib/stack";
+import { ensureUserExists } from "@/lib/ensure-user";
 import { prisma } from "@/lib/prisma";
 
 // Get user's achievements
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
     const user = await stackServerApp.getUser();
 
@@ -42,13 +43,15 @@ export async function GET(request: NextRequest) {
 }
 
 // Check and unlock achievements based on user stats
-export async function POST(request: NextRequest) {
+export async function POST() {
   try {
     const user = await stackServerApp.getUser();
 
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    await ensureUserExists(user);
 
     const dbUser = await prisma.user.findUnique({
       where: { stackId: user.id },
@@ -70,25 +73,27 @@ export async function POST(request: NextRequest) {
     }
 
     const stats = dbUser.gameStats;
-    const unlockedAchievements = dbUser.achievements.map(
-      (ua: any) => ua.achievementId
+    const unlockedAchievements = new Set(
+      dbUser.achievements.map((ua) => ua.achievementId)
     );
-    const newlyUnlocked: any[] = [];
+    const newlyUnlocked: Array<
+      (typeof dbUser.achievements)[number]
+    > = [];
 
     // Get all achievements
     const allAchievements = await prisma.achievement.findMany();
 
     // Check each achievement
     for (const achievement of allAchievements) {
-      // Skip if already unlocked
-      if (unlockedAchievements.includes(achievement.id)) {
+      if (unlockedAchievements.has(achievement.id)) {
         continue;
       }
 
       let shouldUnlock = false;
+      const normalizedKey = achievement.key.replace(/_/g, "-");
 
-      // Check achievement criteria
-      switch (achievement.id) {
+      // Check achievement criteria against achievement.key (not CUID id)
+      switch (normalizedKey) {
         case "first-win":
           shouldUnlock = stats.wins >= 1;
           break;
@@ -142,10 +147,16 @@ export async function POST(request: NextRequest) {
           break;
       }
 
-      // Unlock the achievement
       if (shouldUnlock) {
-        const userAchievement = await prisma.userAchievement.create({
-          data: {
+        const userAchievement = await prisma.userAchievement.upsert({
+          where: {
+            userId_achievementId: {
+              userId: dbUser.id,
+              achievementId: achievement.id,
+            },
+          },
+          update: {},
+          create: {
             userId: dbUser.id,
             achievementId: achievement.id,
           },

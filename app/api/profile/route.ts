@@ -3,7 +3,7 @@ import { stackServerApp } from "@/lib/stack";
 import { ensureUserExists } from "@/lib/ensure-user";
 import { prisma } from "@/lib/prisma";
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
     const user = await stackServerApp.getUser();
 
@@ -40,11 +40,23 @@ export async function GET(request: NextRequest) {
         wins: dbUser.gameStats.wins,
         losses: dbUser.gameStats.losses,
         draws: dbUser.gameStats.draws,
+        aiGames: dbUser.gameStats.aiGames,
+        aiWins: dbUser.gameStats.aiWins,
+        multiplayerGames: dbUser.gameStats.multiplayerGames,
+        multiplayerWins: dbUser.gameStats.multiplayerWins,
+        rankedGames: dbUser.gameStats.rankedGames,
+        rankedWins: dbUser.gameStats.rankedWins,
         eloRating: dbUser.gameStats.eloRating,
+        peakEloRating: dbUser.gameStats.peakEloRating,
         rank: dbUser.gameStats.rank,
         winRate,
         currentWinStreak: dbUser.gameStats.currentWinStreak,
         longestWinStreak: dbUser.gameStats.longestWinStreak,
+        averageGameTime: dbUser.gameStats.averageGameTime,
+        totalPiecesFlipped: dbUser.gameStats.totalPiecesFlipped,
+        perfectGames: dbUser.gameStats.perfectGames,
+        abandons: dbUser.gameStats.abandons,
+        disconnects: dbUser.gameStats.disconnects,
       },
     });
   } catch (error) {
@@ -75,19 +87,32 @@ export async function PUT(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { displayName, bio, country } = body;
+    const displayName =
+      typeof body.displayName === "string"
+        ? body.displayName.trim().slice(0, 50)
+        : undefined;
+    const bio =
+      typeof body.bio === "string" ? body.bio.trim().slice(0, 300) : undefined;
+    const country =
+      typeof body.country === "string"
+        ? body.country.trim().slice(0, 60)
+        : undefined;
 
     // Update user
     await prisma.user.update({
       where: { stackId: user.id },
       data: {
-        displayName,
-        bio,
-        profile: {
-          update: {
-            country,
-          },
-        },
+        ...(displayName !== undefined ? { displayName } : {}),
+        ...(bio !== undefined ? { bio } : {}),
+        ...(country !== undefined
+          ? {
+              profile: {
+                update: {
+                  country,
+                },
+              },
+            }
+          : {}),
       },
     });
 

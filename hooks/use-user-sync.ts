@@ -7,7 +7,6 @@ import {
   setUser,
   setGuest,
   setGameStats,
-  clearUser,
   completeTutorial,
 } from "@/lib/redux/slices/userSlice";
 
@@ -16,6 +15,8 @@ export function useUserSync() {
   const dispatch = useAppDispatch();
 
   useEffect(() => {
+    let cancelled = false;
+
     const fetchUserData = async () => {
       // Check if tutorial was completed (from localStorage)
       const tutorialCompleted =
@@ -58,7 +59,7 @@ export function useUserSync() {
         // Fetch and set game stats
         try {
           const response = await fetch("/api/profile");
-          if (response.ok) {
+          if (response.ok && !cancelled) {
             const data = await response.json();
             if (data.stats) {
               dispatch(setGameStats(data.stats));
@@ -68,12 +69,15 @@ export function useUserSync() {
           console.error("Failed to fetch user stats:", error);
         }
       } else {
-        // User is not logged in, set as guest
+        // User is not logged in, clear user data and set as guest
         dispatch(setGuest());
       }
     };
 
     fetchUserData();
+    return () => {
+      cancelled = true;
+    };
   }, [user, dispatch]);
 
   return user;

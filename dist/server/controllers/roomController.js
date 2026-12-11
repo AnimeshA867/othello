@@ -1,5 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.clearAllRooms = clearAllRooms;
 exports.findOrCreateRoom = findOrCreateRoom;
 exports.createRoom = createRoom;
 exports.joinRoom = joinRoom;
@@ -9,9 +10,30 @@ exports.getRoomByPlayerId = getRoomByPlayerId;
 exports.removePlayerFromRoom = removePlayerFromRoom;
 exports.cleanupRooms = cleanupRooms;
 const gameLogic_1 = require("../../shared/gameLogic");
-// In-memory database for rooms (would use MongoDB in production)
+// In-memory database for rooms
 const rooms = new Map();
 const playerToRoom = new Map();
+function generateUniqueRoomId() {
+    for (let attempt = 0; attempt < 20; attempt++) {
+        const id = (0, gameLogic_1.generateRoomId)();
+        if (!rooms.has(id)) {
+            return id;
+        }
+    }
+    return `${(0, gameLogic_1.generateRoomId)()}${Date.now().toString(36).slice(-2).toUpperCase()}`;
+}
+function clearAllRooms() {
+    rooms.clear();
+    playerToRoom.clear();
+}
+function assignRandomMatchColors(room) {
+    if (room.players.length !== 2) {
+        return;
+    }
+    const firstIsBlack = Math.random() < 0.5;
+    room.players[0].color = firstIsBlack ? "black" : "white";
+    room.players[1].color = firstIsBlack ? "white" : "black";
+}
 /**
  * Find a room with matching rank set type and the closest player rank,
  * or create a new room if none is found.
@@ -20,7 +42,9 @@ async function findOrCreateRoom(userId, playerName, userRank, rankSetType) {
     // Find rooms with waiting status and matching rank set type
     const availableRooms = [];
     for (const room of rooms.values()) {
-        if (room.status === "waiting" && room.rankSetType === rankSetType) {
+        if (room.status === "waiting" &&
+            !room.isPrivate &&
+            room.rankSetType === rankSetType) {
             availableRooms.push(room);
         }
     }
@@ -38,28 +62,30 @@ async function findOrCreateRoom(userId, playerName, userRank, rankSetType) {
             id: userId,
             name: playerName,
             rank: userRank,
-            color: "white", // Second player is always white
+            color: null,
         };
         room.players.push(player);
+        assignRandomMatchColors(room);
         room.status = "active";
         playerToRoom.set(userId, room.roomId);
         console.log(`Player ${playerName || userId} joined room ${room.roomId}`);
         return room;
     }
     else {
-        // Create new room
-        const roomId = (0, gameLogic_1.generateRoomId)();
+        // Create new public matchmaking room
+        const roomId = generateUniqueRoomId();
         const player = {
             id: userId,
             name: playerName,
             rank: userRank,
-            color: "black", // First player is always black
+            color: null,
         };
         const room = {
             roomId,
             players: [player],
             rankSetType,
             status: "waiting",
+            isPrivate: false,
             gameState: (0, gameLogic_1.createInitialGameState)(),
             createdAt: new Date(),
         };
@@ -70,22 +96,24 @@ async function findOrCreateRoom(userId, playerName, userRank, rankSetType) {
     }
 }
 /**
- * Create a new room with a generated ID
+ * Create a new private room with a generated ID
  */
-function createRoom(userId, playerName, userRank = 1000, rankSetType = "beginner") {
-    const roomId = (0, gameLogic_1.generateRoomId)();
+function createRoom(userId, playerName, userRank = 1000, rankSetType = "custom") {
+    const roomId = generateUniqueRoomId();
     console.log(`Creating new room with ID ${roomId} for player ${playerName || userId}`);
+    // No color assigned yet — assigned when second player joins via assignRandomMatchColors
     const player = {
         id: userId,
         name: playerName,
         rank: userRank,
-        color: "black", // First player is always black
+        color: null,
     };
     const room = {
         roomId,
         players: [player],
         rankSetType,
         status: "waiting",
+        isPrivate: true,
         gameState: (0, gameLogic_1.createInitialGameState)(),
         createdAt: new Date(),
     };
@@ -102,23 +130,24 @@ function joinRoom(roomId, userId, playerName, userRank = 1000) {
     const room = rooms.get(roomId);
     if (!room) {
         console.error(`Room ${roomId} not found. Available rooms: ${Array.from(rooms.keys()).join(", ")}`);
-        throw new Error(`Room ${roomId} not found`);
+        throw new Error("Invalid room ID or room is full");
     }
     if (room.status !== "waiting") {
         console.error(`Room ${roomId} is not in waiting status (current: ${room.status})`);
-        throw new Error(`Room ${roomId} is not in waiting status`);
+        throw new Error("Invalid room ID or room is full");
     }
     if (room.players.length >= 2) {
         console.error(`Room ${roomId} is already full (${room.players.length} players)`);
-        throw new Error(`Room ${roomId} is already full`);
+        throw new Error("Invalid room ID or room is full");
     }
     const player = {
         id: userId,
         name: playerName,
         rank: userRank,
-        color: "white", // Second player is always white
+        color: null,
     };
     room.players.push(player);
+    assignRandomMatchColors(room);
     room.status = "active";
     playerToRoom.set(userId, roomId);
     console.log(`Player ${playerName || userId} joined room ${roomId}`);
@@ -175,14 +204,9 @@ function removePlayerFromRoom(userId) {
         rooms.delete(roomId);
         console.log(`Room ${roomId} removed (empty)`);
     }
-    else {
-        // If game was active, mark as finished
-        if (room.status === "active") {
-            room.status = "finished";
-            room.gameState.isGameOver = true;
-            room.gameState.winner = room.players[0].color;
-            console.log(`Game in room ${roomId} ended due to player disconnect`);
-        }
+    else if (room.status === "active" && !room.gameState.isGameOver) {
+        // Only reset an unfinished active room; finished games must stay finished
+        room.status = "finished";
     }
     // Remove player from mapping
     playerToRoom.delete(userId);

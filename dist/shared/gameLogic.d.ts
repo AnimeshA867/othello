@@ -2,7 +2,7 @@ export interface Player {
     id: string;
     name?: string;
     rank: number;
-    color: "black" | "white";
+    color: "black" | "white" | null;
 }
 export interface Position {
     row: number;
@@ -18,6 +18,7 @@ export interface GameState {
     isGameOver: boolean;
     winner: "black" | "white" | "draw" | null;
     drawOfferedBy?: "black" | "white" | null;
+    rematchOfferedBy?: "black" | "white" | null;
     moveHistory: Position[];
 }
 export interface Room {
@@ -25,6 +26,7 @@ export interface Room {
     players: Player[];
     rankSetType: "beginner" | "intermediate" | "advanced" | "custom";
     status: "waiting" | "active" | "finished";
+    isPrivate?: boolean;
     gameState: GameState;
     createdAt: Date;
 }

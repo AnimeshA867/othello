@@ -87,13 +87,12 @@ export async function GET(request: NextRequest) {
       ...pendingRequests.map((r) => r.receiverId),
     ]);
 
-    // Map results with friendship status
+    // Map results with friendship status (never expose other users' email addresses)
     const matchedUsers = matchedStackUsers.map((u) => {
       const dbUserMatch = dbUsers.find((du) => du.stackId === u.id);
       return {
         id: u.id,
-        displayName: u.displayName || "Unknown User",
-        primaryEmail: u.primaryEmail || "",
+        displayName: u.displayName || dbUserMatch?.username || "Player",
         profileImageUrl: u.profileImageUrl || undefined,
         isFriend: dbUserMatch ? friendIds.has(dbUserMatch.id) : false,
         isPending: dbUserMatch ? pendingIds.has(dbUserMatch.id) : false,

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import type { Player, Position } from "@/lib/othello-game";
+import type { Player } from "@/lib/othello-game";
+import type { GameState as SharedGameState } from "@/shared/gameLogic";
 import { config } from "@/lib/config";
 
 export type WebSocketMessage =
@@ -26,7 +27,7 @@ export type WebSocketMessage =
     }
   | { type: "room_created"; roomId: string; player: Player | null }
   | { type: "player_assigned"; roomId: string; player: Player }
-  | { type: "game_state"; gameState: any }
+  | { type: "game_state"; gameState: SharedGameState }
   | { type: "move_made"; row: number; col: number; player: Player }
   | { type: "game_restarted" }
   | { type: "player_resigned"; player: Player }
@@ -42,8 +43,14 @@ export type WebSocketMessage =
       senderName: string;
       timestamp: number;
     }
-  | { type: "game_over"; winner: "black" | "white" | "draw" }
-  | { type: "player_disconnected" }
+  | {
+      type: "game_over";
+      winner: "black" | "white" | "draw";
+      blackScore?: number;
+      whiteScore?: number;
+      reason?: string;
+    }
+  | { type: "player_disconnected"; player?: Player; name?: string }
   | {
       type: "game_ready";
       roomId: string;
@@ -101,6 +108,7 @@ export function useWebSocketGame(): UseWebSocketGameReturn {
 
   const ws = useRef<WebSocket | null>(null);
   const reconnectAttempts = useRef(0);
+  const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const maxReconnectAttempts = 5;
   const messageCallbacks = useRef<Set<(message: WebSocketMessage) => void>>(
     new Set(),
@@ -175,24 +183,14 @@ export function useWebSocketGame(): UseWebSocketGameReturn {
 
       ws.current.onerror = (error) => {
         console.error("WebSocket error:", error);
-        // Add more detailed debugging information
-        console.error("WebSocket URL:", wsUrl);
-        console.error("WebSocket readyState:", ws.current?.readyState);
-
         setWebSocketState((prev) => ({
           ...prev,
           isConnecting: false,
-          error: "Failed to connect to game server. See console for details.",
+          error: "Failed to connect to game server. Please try again.",
         }));
       };
 
       ws.current.onclose = (event) => {
-        console.log(
-          `WebSocket closed with code ${event.code}. Reason: ${
-            event.reason || "No reason provided"
-          }`,
-        );
-
         let errorMessage = null;
         if (event.code === 1006) {
           errorMessage =
@@ -219,37 +217,20 @@ export function useWebSocketGame(): UseWebSocketGameReturn {
           event.code !== 1001 &&
           reconnectAttempts.current < maxReconnectAttempts
         ) {
-          console.log(
-            `Attempting to reconnect (attempt ${
-              reconnectAttempts.current + 1
-            }/${maxReconnectAttempts})...`,
-          );
-
-          // Exponential backoff for reconnection
           const delay = Math.min(
             1000 * Math.pow(2, reconnectAttempts.current),
             10000,
           );
-          console.log(`Reconnecting in ${delay}ms`);
 
-          setTimeout(() => {
+          if (reconnectTimeoutRef.current !== null) {
+            clearTimeout(reconnectTimeoutRef.current);
+          }
+          reconnectTimeoutRef.current = setTimeout(() => {
+            reconnectTimeoutRef.current = null;
             reconnectAttempts.current++;
             connect();
           }, delay);
-        } else if (reconnectAttempts.current >= maxReconnectAttempts) {
-          console.error(
-            `Maximum reconnection attempts (${maxReconnectAttempts}) reached`,
-          );
         }
-      };
-
-      ws.current.onerror = (error) => {
-        console.error("WebSocket error:", error);
-        setWebSocketState((prev) => ({
-          ...prev,
-          error: "Connection failed. Please try again.",
-          isConnecting: false,
-        }));
       };
     } catch (error) {
       console.error("Failed to create WebSocket connection:", error);
@@ -341,58 +322,35 @@ export function useWebSocketGame(): UseWebSocketGameReturn {
   const sendMessage = useCallback(
     (message: WebSocketMessage) => {
       if (ws.current?.readyState === WebSocket.OPEN) {
-        console.log("Sending WebSocket message:", message);
         try {
           ws.current.send(JSON.stringify(message));
         } catch (error) {
           console.error("Error sending message:", error);
-          // Queue the message for retry
           messageQueue.current.push(message);
         }
       } else {
-        console.warn(
-          "WebSocket is not connected, queueing message and attempting to connect",
-        );
-        // Add to message queue
         messageQueue.current.push(message);
 
-        // Try to connect if not already connecting
-        if (!websocketState.isConnecting) {
+        if (ws.current?.readyState !== WebSocket.CONNECTING) {
           connect();
         }
       }
     },
-    [connect, websocketState.isConnecting],
+    [connect],
   );
 
   const createRoom = useCallback(
     (playerName?: string) => {
-      console.log(
-        `Creating room with player name: ${playerName || "anonymous"}`,
-      );
-
-      // Always queue the message first to ensure it gets sent
-      messageQueue.current.push({ type: "create_room", playerName });
-
-      if (!websocketState.isConnected) {
-        console.log("WebSocket not connected, connecting first");
-        connect();
-      } else {
-        // If already connected, send the message immediately
-        sendMessage({ type: "create_room", playerName });
-      }
+      sendMessage({ type: "create_room", playerName });
     },
-    [websocketState.isConnected, connect, sendMessage],
+    [sendMessage],
   );
 
   const joinRoom = useCallback(
     (roomId: string, playerName?: string) => {
-      if (!websocketState.isConnected) {
-        connect();
-      }
       sendMessage({ type: "join_room", roomId, playerName });
     },
-    [websocketState.isConnected, connect, sendMessage],
+    [sendMessage],
   );
 
   const makeMove = useCallback(
@@ -452,6 +410,12 @@ export function useWebSocketGame(): UseWebSocketGameReturn {
   );
 
   const disconnect = useCallback(() => {
+    if (reconnectTimeoutRef.current !== null) {
+      clearTimeout(reconnectTimeoutRef.current);
+      reconnectTimeoutRef.current = null;
+    }
+    reconnectAttempts.current = 0;
+    messageQueue.current = [];
     if (ws.current) {
       ws.current.close(1000, "User disconnected");
       ws.current = null;

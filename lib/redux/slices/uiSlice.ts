@@ -86,7 +86,7 @@ const uiSlice = createSlice({
     clearError: (state) => {
       state.error = null;
     },
-    resetUI: (state) => {
+    resetUI: () => {
       return initialState;
     },
   },

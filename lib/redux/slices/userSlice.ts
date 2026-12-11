@@ -19,7 +19,32 @@ export interface GameStats {
   averageGameTime: number;
   totalPiecesFlipped: number;
   perfectGames: number;
+  abandons?: number;
+  disconnects?: number;
 }
+
+const DEFAULT_GAME_STATS: GameStats = {
+  totalGames: 0,
+  wins: 0,
+  losses: 0,
+  draws: 0,
+  aiGames: 0,
+  aiWins: 0,
+  multiplayerGames: 0,
+  multiplayerWins: 0,
+  rankedGames: 0,
+  rankedWins: 0,
+  eloRating: 1200,
+  peakEloRating: 1200,
+  rank: "Bronze",
+  currentWinStreak: 0,
+  longestWinStreak: 0,
+  averageGameTime: 0,
+  totalPiecesFlipped: 0,
+  perfectGames: 0,
+  abandons: 0,
+  disconnects: 0,
+};
 
 export interface UserState {
   stackId: string | null;
@@ -70,8 +95,16 @@ const userSlice = createSlice({
       state.bio = action.payload.bio;
       state.isGuest = false;
     },
-    setGameStats: (state, action: PayloadAction<GameStats>) => {
-      state.gameStats = action.payload;
+    setGameStats: (state, action: PayloadAction<Partial<GameStats>>) => {
+      const merged: GameStats = {
+        ...DEFAULT_GAME_STATS,
+        ...(state.gameStats ?? {}),
+        ...action.payload,
+      };
+      if (merged.peakEloRating < merged.eloRating) {
+        merged.peakEloRating = merged.eloRating;
+      }
+      state.gameStats = merged;
     },
     updateElo: (
       state,
@@ -79,7 +112,8 @@ const userSlice = createSlice({
     ) => {
       if (state.gameStats) {
         state.gameStats.eloRating = action.payload.newElo;
-        if (action.payload.newElo > state.gameStats.peakEloRating) {
+        const currentPeak = state.gameStats.peakEloRating ?? 0;
+        if (action.payload.newElo > currentPeak) {
           state.gameStats.peakEloRating = action.payload.newElo;
         }
       }
@@ -124,13 +158,20 @@ const userSlice = createSlice({
       }
     },
     setGuest: (state) => {
+      state.stackId = null;
+      state.email = null;
+      state.username = null;
+      state.displayName = null;
+      state.avatarUrl = null;
+      state.bio = null;
+      state.gameStats = null;
       state.isGuest = true;
-      const gamesPlayed = parseInt(
+      const raw =
         typeof window !== "undefined"
-          ? localStorage.getItem("guestGamesPlayed") || "0"
-          : "0"
-      );
-      state.guestGamesPlayed = gamesPlayed;
+          ? localStorage.getItem("guestGamesPlayed")
+          : null;
+      const parsed = raw ? Number.parseInt(raw, 10) : 0;
+      state.guestGamesPlayed = Number.isNaN(parsed) || parsed < 0 ? 0 : parsed;
     },
     incrementGuestGames: (state) => {
       state.guestGamesPlayed += 1;
@@ -141,7 +182,7 @@ const userSlice = createSlice({
         );
       }
     },
-    clearUser: (state) => {
+    clearUser: () => {
       return initialState;
     },
     completeTutorial: (state) => {
