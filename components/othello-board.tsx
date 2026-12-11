@@ -1,63 +1,10 @@
 "use client";
 
-import { motion, AnimatePresence } from "framer-motion";
+import { useState, useEffect, useRef } from "react";
+import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import type { Player, Position } from "@/lib/othello-game";
-import { useState, useEffect } from "react";
-import dynamic from "next/dynamic";
-
-// Dynamically import 3D component to avoid SSR issues
-const OthelloPiece3D = dynamic(
-  () =>
-    import("./othello-piece-3d").then((mod) => ({
-      default: mod.OthelloPiece3D,
-    })),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="w-12 h-12 bg-gray-300 rounded-full animate-pulse" />
-    ),
-  }
-);
-
-// Fallback 2D piece component
-function OthelloPiece2D({
-  color,
-  isFlipping = false,
-  flipDirection,
-  className = "",
-}: {
-  color: Player;
-  isFlipping?: boolean;
-  flipDirection?: "toWhite" | "toBlack";
-  size?: number;
-  className?: string;
-}) {
-  const animationClass = isFlipping
-    ? flipDirection === "toWhite"
-      ? "piece-flip-to-white"
-      : "piece-flip-to-black"
-    : "";
-
-  return (
-    <div
-      className={`
-        ${className}
-        ${animationClass}
-        w-full h-full aspect-square rounded-full 
-        border border-slate-600 sm:border-2 shadow-lg
-        transition-all duration-300 ease-in-out
-        ${
-          color === "black"
-            ? "bg-gradient-to-br from-gray-700 to-gray-900"
-            : "bg-gradient-to-br from-gray-50 to-gray-200"
-        }
-        hover:shadow-xl hover:scale-105
-        active:scale-95
-      `}
-    />
-  );
-}
+import { OthelloPiece3D } from "./othello-piece-3d";
 
 interface OthelloBoardProps {
   board: Player[][];
@@ -70,6 +17,9 @@ interface OthelloBoardProps {
   isAiThinking?: boolean;
 }
 
+const COL_LABELS = ["A", "B", "C", "D", "E", "F", "G", "H"] as const;
+const ROW_LABELS = ["8", "7", "6", "5", "4", "3", "2", "1"] as const;
+
 export function OthelloBoard({
   board,
   validMoves,
@@ -81,256 +31,233 @@ export function OthelloBoard({
   isAiThinking = false,
 }: OthelloBoardProps) {
   const [flippingPieces, setFlippingPieces] = useState<Set<string>>(new Set());
-  const [previousBoard, setPreviousBoard] = useState<Player[][]>(board);
-  const [use3D, setUse3D] = useState(true);
-  const [invalidMove, setInvalidMove] = useState<{
-    row: number;
-    col: number;
-  } | null>(null);
+  const previousBoardRef = useRef<Player[][]>(board);
+  const flipTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const invalidTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [invalidMove, setInvalidMove] = useState<Position | null>(null);
 
-  // Error boundary for 3D component
+  // Track flipping pieces when board changes, with proper timer cleanup
   useEffect(() => {
-    const handleError = () => {
-      console.warn("3D rendering failed, falling back to 2D");
-      setUse3D(false);
-    };
+    const prevBoard = previousBoardRef.current;
+    const newFlipping = new Set<string>();
 
-    window.addEventListener("error", handleError);
-    return () => window.removeEventListener("error", handleError);
-  }, []);
-
-  // Track flipping pieces when board changes
-  useEffect(() => {
-    const newFlippingPieces = new Set<string>();
-
-    // Only track changes if we have a previous board state and it's different
-    if (previousBoard.length > 0) {
-      for (let row = 0; row < 8; row++) {
-        for (let col = 0; col < 8; col++) {
-          // Check if the piece changed from the previous state (piece flipped)
+    if (prevBoard.length === 8 && board.length === 8) {
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
           if (
-            previousBoard[row] &&
-            previousBoard[row][col] !== board[row][col] &&
-            previousBoard[row][col] !== null && // Was a piece before
-            board[row][col] !== null // Still a piece after, but different color
+            prevBoard[r]?.[c] !== null &&
+            board[r]?.[c] !== null &&
+            prevBoard[r]?.[c] !== board[r]?.[c]
           ) {
-            newFlippingPieces.add(`${row}-${col}`);
+            newFlipping.add(`${r}-${c}`);
           }
         }
       }
     }
 
-    if (newFlippingPieces.size > 0) {
-      setFlippingPieces(newFlippingPieces);
+    previousBoardRef.current = board.map((row) => [...row]);
 
-      // Clear flipping animation after animation completes
-      setTimeout(() => {
+    if (newFlipping.size > 0) {
+      setFlippingPieces(newFlipping);
+      if (flipTimeoutRef.current !== null) {
+        clearTimeout(flipTimeoutRef.current);
+      }
+      flipTimeoutRef.current = setTimeout(() => {
         setFlippingPieces(new Set());
-      }, 600);
+        flipTimeoutRef.current = null;
+      }, 520);
     }
-
-    // Update previous board state
-    setPreviousBoard(board.map((row) => [...row]));
   }, [board]);
 
-  const isValidMove = (row: number, col: number) => {
-    return validMoves.some((move) => move.row === row && move.col === col);
-  };
+  useEffect(() => {
+    return () => {
+      if (flipTimeoutRef.current !== null) clearTimeout(flipTimeoutRef.current);
+      if (invalidTimeoutRef.current !== null) clearTimeout(invalidTimeoutRef.current);
+    };
+  }, []);
 
-  const isLastMove = (row: number, col: number) => {
-    return lastMove?.row === row && lastMove?.col === col;
-  };
+  const isValidMove = (row: number, col: number) =>
+    validMoves.some((m) => m.row === row && m.col === col);
 
-  const isFlipping = (row: number, col: number) => {
-    return flippingPieces.has(`${row}-${col}`);
-  };
+  const isLastMove = (row: number, col: number) =>
+    lastMove?.row === row && lastMove?.col === col;
 
-  const handleMove = (row: number, col: number) => {
-    if (disabled) return;
+  const isFlipping = (row: number, col: number) =>
+    flippingPieces.has(`${row}-${col}`);
+
+  const handleSquareClick = (row: number, col: number) => {
+    if (disabled || isAiThinking) return;
     if (!isValidMove(row, col)) {
-      console.log(`Invalid move attempted at ${row}, ${col}`);
-      // Show visual feedback for invalid move
       setInvalidMove({ row, col });
-      setTimeout(() => setInvalidMove(null), 1000);
+      if (invalidTimeoutRef.current !== null) {
+        clearTimeout(invalidTimeoutRef.current);
+      }
+      invalidTimeoutRef.current = setTimeout(() => {
+        setInvalidMove(null);
+        invalidTimeoutRef.current = null;
+      }, 450);
       return;
     }
-    console.log(`Making move at ${row}, ${col}`);
     onMove(row, col);
   };
 
   return (
-    <div className={cn("relative w-[80%] sm:w-full mx-auto p-4", className)}>
-      {/* Board Grid */}
-      <div
-        className={cn(
-          "grid grid-cols-8 gap-0.5 sm:gap-1 lg:gap-2 p-1 sm:p-2 lg:p-4 xl:p-8 bg-gradient-to-br from-slate-600 to-slate-700 rounded-lg sm:rounded-xl lg:rounded-2xl shadow-modern border border-slate-500 sm:border-2 transition-all duration-300 w-full aspect-square"
-        )}
-      >
-        {board.map((row, rowIndex) =>
-          row.map((cell, colIndex) => (
-            <motion.button
-              key={`${rowIndex}-${colIndex}`}
-              className={cn(
-                "relative aspect-square rounded-lg transition-all duration-200 overflow-hidden border border-slate-400/20",
-                "focus:outline-none focus:ring-3 focus:ring-blue-400 focus:ring-opacity-60",
-                // Square colors (alternating green board pattern)
-                (rowIndex + colIndex) % 2 === 0
-                  ? "bg-emerald-600 hover:bg-emerald-500"
-                  : "bg-emerald-700 hover:bg-emerald-600",
-                // Highlight valid moves
-                isValidMove(rowIndex, colIndex) &&
-                  !isAiThinking &&
-                  "ring-3 ring-yellow-400 shadow-lg shadow-yellow-400/30",
-                // Highlight last move
-                isLastMove(rowIndex, colIndex) &&
-                  "ring-3 ring-blue-400 shadow-lg shadow-blue-400/30",
-                // Cursor style
-                isValidMove(rowIndex, colIndex) && !disabled
-                  ? "cursor-pointer"
-                  : "cursor-default"
-                // Remove disabled visual state
-              )}
-              onClick={() => handleMove(rowIndex, colIndex)}
-              disabled={disabled}
-              whileHover={{ scale: 1.05 }}
-              whileTap={!disabled ? { scale: 0.95 } : { scale: 1 }}
+    <div
+      className={cn(
+        "relative w-full max-w-[min(94vw,560px)] mx-auto select-none",
+        className,
+      )}
+    >
+      {/* Championship Satin Obsidian & Gold Frame */}
+      <div className="rounded-2xl sm:rounded-3xl p-2 sm:p-3.5 bg-gradient-to-b from-[#161e2b] via-[#0e141f] to-[#090d14] border border-amber-400/20 shadow-[0_24px_60px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.08)]">
+        {/* Top Column Coordinates */}
+        <div className="grid grid-cols-8 pl-4 sm:pl-5 pr-0.5 mb-1">
+          {COL_LABELS.map((col) => (
+            <span
+              key={`top-${col}`}
+              className="text-center font-mono text-[10px] sm:text-xs font-medium text-amber-200/50 tracking-wider"
             >
-              {/* Invalid move indicator */}
-              {invalidMove &&
-                invalidMove.row === rowIndex &&
-                invalidMove.col === colIndex && (
-                  <motion.div
-                    className="absolute inset-0 flex items-center justify-center z-10"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                  >
-                    <div className="w-full h-full bg-red-500/30 absolute" />
-                    <div className="w-4 h-4 sm:w-6 sm:h-6 rounded-full bg-red-500 shadow-lg animate-pulse" />
-                  </motion.div>
-                )}
+              {col}
+            </span>
+          ))}
+        </div>
 
-              {/* Valid move indicator */}
-              {isValidMove(rowIndex, colIndex) && !isAiThinking && (
-                <motion.div
-                  className="absolute inset-0 flex items-center justify-center"
-                  initial={{ opacity: 0, scale: 0 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0 }}
-                >
-                  <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 lg:w-3 lg:h-3 xl:w-4 xl:h-4 rounded-full shadow-lg animate-pulse border bg-yellow-300 border-yellow-500" />
-                </motion.div>
-              )}
+        <div className="flex items-stretch">
+          {/* Left Row Coordinates */}
+          <div className="grid grid-rows-8 pr-1.5 sm:pr-2 py-0.5">
+            {ROW_LABELS.map((row) => (
+              <span
+                key={`left-${row}`}
+                className="flex items-center justify-center font-mono text-[10px] sm:text-xs font-medium text-amber-200/50"
+              >
+                {row}
+              </span>
+            ))}
+          </div>
 
-              {/* Game pieces */}
-              <AnimatePresence>
-                {cell && (
-                  <motion.div
-                    className="absolute inset-0.5 sm:inset-1 flex items-center justify-center"
-                    initial={{ scale: 0, rotate: 180 }}
-                    animate={{
-                      scale: 1,
-                      rotate: 0,
-                    }}
-                    exit={{ scale: 0, rotate: -180 }}
-                    transition={{
-                      type: "spring",
-                      stiffness: 400,
-                      damping: 25,
-                      duration: 0.4,
-                    }}
-                  >
-                    {use3D && cell ? (
-                      <OthelloPiece3D
-                        color={cell}
-                        isFlipping={isFlipping(rowIndex, colIndex)}
-                        flipDirection={
-                          isFlipping(rowIndex, colIndex)
-                            ? cell === "black"
-                              ? "toBlack"
-                              : "toWhite"
-                            : undefined
-                        }
-                        size={50}
-                        className={cn(
-                          "transition-all duration-200",
-                          // Add glow effect for current player's pieces
-                          currentPlayer === cell && "drop-shadow-lg",
-                          currentPlayer === "black" &&
-                            cell === "black" &&
-                            "drop-shadow-[0_0_8px_rgba(156,163,175,0.7)]",
-                          currentPlayer === "white" &&
-                            cell === "white" &&
-                            "drop-shadow-[0_0_8px_rgba(229,231,235,0.7)]"
-                        )}
-                      />
-                    ) : (
-                      <OthelloPiece2D
-                        color={cell}
-                        isFlipping={isFlipping(rowIndex, colIndex)}
-                        flipDirection={
-                          isFlipping(rowIndex, colIndex)
-                            ? cell === "black"
-                              ? "toBlack"
-                              : "toWhite"
-                            : undefined
-                        }
-                        size={50}
-                        className={cn(
-                          "transition-all duration-200",
-                          // Add glow effect for current player's pieces
-                          currentPlayer === cell && "ring-2 ring-opacity-70",
-                          currentPlayer === "black" &&
-                            cell === "black" &&
-                            "ring-gray-400",
-                          currentPlayer === "white" &&
-                            cell === "white" &&
-                            "ring-gray-200"
-                        )}
-                      />
+          {/* 8x8 Tournament Jade Felt Grid */}
+          <div
+            role="grid"
+            aria-label="Othello 8 by 8 game board"
+            className="relative flex-1 aspect-square grid grid-cols-8 grid-rows-8 gap-[2px] sm:gap-[3px] p-1 sm:p-1.5 rounded-xl felt-surface border border-emerald-400/20 shadow-[inset_0_2px_18px_rgba(0,0,0,0.6)]"
+          >
+            {/* Tournament Star Points at intersections (2,2), (2,6), (6,2), (6,6) */}
+            <div className="pointer-events-none absolute inset-1 sm:inset-1.5 z-0">
+              {[
+                { top: "25%", left: "25%" },
+                { top: "25%", left: "75%" },
+                { top: "75%", left: "25%" },
+                { top: "75%", left: "75%" },
+              ].map((pt, i) => (
+                <span
+                  key={i}
+                  style={{ top: pt.top, left: pt.left }}
+                  className="absolute -translate-x-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-emerald-200/25"
+                />
+              ))}
+            </div>
+
+            {board.map((row, rowIndex) =>
+              row.map((cell, colIndex) => {
+                const valid = isValidMove(rowIndex, colIndex);
+                const last = isLastMove(rowIndex, colIndex);
+                const flipping = isFlipping(rowIndex, colIndex);
+                const invalid =
+                  invalidMove?.row === rowIndex && invalidMove?.col === colIndex;
+                const interactive = valid && !disabled && !isAiThinking;
+                const coord = `${COL_LABELS[colIndex]}${ROW_LABELS[rowIndex]}`;
+                const statusDesc = cell
+                  ? `${cell} piece`
+                  : valid && !isAiThinking
+                    ? "valid move"
+                    : "empty";
+
+                return (
+                  <motion.button
+                    key={`${rowIndex}-${colIndex}`}
+                    type="button"
+                    role="gridcell"
+                    aria-label={`${coord}, ${statusDesc}`}
+                    onClick={() => handleSquareClick(rowIndex, colIndex)}
+                    disabled={disabled}
+                    whileHover={interactive ? { scale: 1.03 } : undefined}
+                    whileTap={interactive ? { scale: 0.96 } : undefined}
+                    className={cn(
+                      "group relative aspect-square rounded-[5px] sm:rounded-lg transition-colors duration-150 overflow-hidden",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:z-10",
+                      (rowIndex + colIndex) % 2 === 0
+                        ? "bg-emerald-800/75"
+                        : "bg-emerald-900/80",
+                      interactive &&
+                        "cursor-pointer hover:bg-emerald-700/80",
+                      !interactive && "cursor-default",
+                      last &&
+                        "ring-2 ring-amber-400/90 shadow-[inset_0_0_12px_rgba(251,191,36,0.28)]",
                     )}
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                  >
+                    {/* Invalid move flash */}
+                    {invalid && (
+                      <span className="absolute inset-0 bg-red-500/35 animate-pulse pointer-events-none z-20" />
+                    )}
 
-              {/* Coordinate labels (for accessibility) */}
-              <span className="sr-only">
-                {String.fromCharCode(65 + colIndex)}
-                {8 - rowIndex}
-              </span>
-            </motion.button>
-          ))
-        )}
-      </div>
+                    {/* Valid move indicator + ghost preview on hover */}
+                    {valid && !isAiThinking && !cell && (
+                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                        <span
+                          className={cn(
+                            "w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 rounded-full transition-all duration-200",
+                            "bg-amber-300/85 ring-2 ring-amber-300/30 shadow-[0_0_10px_rgba(251,191,36,0.65)]",
+                            "group-hover:scale-125 group-hover:bg-amber-200",
+                          )}
+                        />
+                        {interactive && currentPlayer && (
+                          <span
+                            className={cn(
+                              "absolute inset-1.5 rounded-full opacity-0 group-hover:opacity-30 transition-opacity duration-150",
+                              currentPlayer === "black"
+                                ? "bg-slate-950 ring-1 ring-white/30"
+                                : "bg-white ring-1 ring-slate-300",
+                            )}
+                          />
+                        )}
+                      </div>
+                    )}
 
-      {/* Board coordinates overlay (inside board bounds to prevent overflow) */}
-      <div className="pointer-events-none absolute inset-0 p-1 sm:p-2 lg:p-4 xl:p-8 select-none">
-        <div className="grid grid-cols-8 grid-rows-8 w-full h-full gap-0.5 sm:gap-1 lg:gap-2">
-          {/* Left-side numbers (8 to 1) */}
-          {[...Array(8)].map((_, i) => (
-            <div
-              key={`num-${i}`}
-              style={{ gridColumnStart: 1, gridRowStart: i + 1 }}
-              className="flex items-center justify-start"
-            >
-              <span className="text-[10px] sm:text-xs md:text-sm text-white/90 font-semibold -translate-x-1 sm:-translate-x-1.5 drop-shadow">
-                {8 - i}
-              </span>
-            </div>
-          ))}
+                    {/* Disc */}
+                    {cell && (
+                      <motion.div
+                        initial={{ scale: 0.55, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={{
+                          type: "spring",
+                          stiffness: 420,
+                          damping: 26,
+                        }}
+                        className="absolute inset-[10%] flex items-center justify-center"
+                      >
+                        <OthelloPiece3D
+                          color={cell}
+                          isFlipping={flipping}
+                          flipDirection={
+                            flipping
+                              ? cell === "black"
+                                ? "toBlack"
+                                : "toWhite"
+                              : undefined
+                          }
+                        />
+                      </motion.div>
+                    )}
 
-          {/* Bottom letters (A to H) */}
-          {[...Array(8)].map((_, j) => (
-            <div
-              key={`let-${j}`}
-              style={{ gridColumnStart: j + 1, gridRowStart: 8 }}
-              className="flex items-end justify-center"
-            >
-              <span className="text-[10px] sm:text-xs md:text-sm text-white/90 font-semibold translate-y-1 sm:translate-y-1.5 drop-shadow">
-                {String.fromCharCode(65 + j)}
-              </span>
-            </div>
-          ))}
+                    {/* Last move subtle corner dot */}
+                    {last && (
+                      <span className="pointer-events-none absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-amber-300 shadow-[0_0_6px_rgba(251,191,36,0.9)] z-10" />
+                    )}
+                  </motion.button>
+                );
+              }),
+            )}
+          </div>
         </div>
       </div>
     </div>

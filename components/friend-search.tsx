@@ -225,34 +225,33 @@ export function FriendSearch() {
                           className="rounded-full"
                         />
                       ) : (
-                        <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center">
+                        <div className="w-8 h-8 rounded-full bg-emerald-600 flex items-center justify-center shrink-0">
                           <span className="text-white text-sm font-semibold">
-                            {request.displayName.charAt(0).toUpperCase()}
+                            {(request.displayName || "P").charAt(0).toUpperCase()}
                           </span>
                         </div>
                       )}
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-white truncate">
-                          {request.displayName}
-                        </p>
-                        <p className="text-xs text-gray-400 truncate">
-                          {request.primaryEmail}
+                          {request.displayName || "Player"}
                         </p>
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex gap-1">
                         <Button
-                          size="sm"
+                          size="icon"
                           variant="ghost"
+                          aria-label={`Accept friend request from ${request.displayName || "player"}`}
                           onClick={() => handleAcceptRequest(request.id)}
-                          className="h-8 w-8 p-0 text-green-500 hover:text-green-400 hover:bg-green-500/10"
+                          className="h-11 w-11 p-0 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10"
                         >
                           <Check className="h-4 w-4" />
                         </Button>
                         <Button
-                          size="sm"
+                          size="icon"
                           variant="ghost"
+                          aria-label={`Decline friend request from ${request.displayName || "player"}`}
                           onClick={() => handleDeclineRequest(request.id)}
-                          className="h-8 w-8 p-0 text-red-500 hover:text-red-400 hover:bg-red-500/10"
+                          className="h-11 w-11 p-0 text-rose-400 hover:text-rose-300 hover:bg-rose-500/10"
                         >
                           <X className="h-4 w-4" />
                         </Button>

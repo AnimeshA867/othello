@@ -203,7 +203,7 @@ export default function HowToPlayPage() {
                       </div>
                     </div>
                   </div>
-                  <p className="text-xs md:text-sm text-gray-600 mt-3">
+                  <p className="text-xs md:text-sm text-muted-foreground mt-3">
                     Black places a disc on the left, trapping the white disc.
                     The white disc flips to black.
                   </p>
@@ -212,10 +212,10 @@ export default function HowToPlayPage() {
             </CardContent>
           </Card>
 
-          <Card className="border-2 hover:shadow-lg transition-shadow">
+          <Card className="border border-white/10 bg-card/85 hover:border-emerald-400/30 transition-colors">
             <CardHeader>
               <div className="flex items-center gap-3">
-                <Users className="h-5 w-5 md:h-6 md:w-6 text-black" />
+                <Users className="h-5 w-5 md:h-6 md:w-6 text-emerald-400" />
                 <CardTitle className="text-xl md:text-2xl">Turns</CardTitle>
               </div>
               <CardDescription className="text-base md:text-lg">
@@ -225,30 +225,30 @@ export default function HowToPlayPage() {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                <div className="flex items-center gap-3 md:gap-4 p-3 md:p-4 bg-gray-50 rounded-lg">
-                  <div className="w-5 h-5 md:w-6 md:h-6 rounded-full bg-black flex-shrink-0" />
+                <div className="flex items-center gap-3 md:gap-4 p-3 md:p-4 bg-white/[0.04] border border-white/10 rounded-xl">
+                  <div className="w-5 h-5 md:w-6 md:h-6 rounded-full bg-slate-950 ring-1 ring-white/40 flex-shrink-0" />
                   <div>
-                    <p className="font-medium text-sm text-gray-500 md:text-base">
+                    <p className="font-medium text-sm text-foreground md:text-base">
                       Black goes first
                     </p>
-                    <p className="text-xs md:text-sm text-gray-600">
+                    <p className="text-xs md:text-sm text-muted-foreground">
                       Must make a move that flips at least one white disc
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-3 md:gap-4 p-3 md:p-4 bg-gray-50 rounded-lg">
-                  <div className="w-5 h-5 md:w-6 md:h-6 rounded-full bg-white border-2 border-gray-300 flex-shrink-0" />
+                <div className="flex items-center gap-3 md:gap-4 p-3 md:p-4 bg-white/[0.04] border border-white/10 rounded-xl">
+                  <div className="w-5 h-5 md:w-6 md:h-6 rounded-full bg-slate-100 ring-1 ring-slate-300 flex-shrink-0" />
                   <div>
-                    <p className="font-medium text-sm md:text-base text-gray-500">
+                    <p className="font-medium text-sm md:text-base text-foreground">
                       White goes second
                     </p>
-                    <p className="text-xs md:text-sm text-gray-600">
+                    <p className="text-xs md:text-sm text-muted-foreground">
                       Must make a move that flips at least one black disc
                     </p>
                   </div>
                 </div>
-                <div className="p-3 md:p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-                  <p className="text-xs md:text-sm text-black">
+                <div className="p-3 md:p-4 bg-amber-500/10 border border-amber-400/30 rounded-xl">
+                  <p className="text-xs md:text-sm text-amber-100">
                     <strong>Important:</strong> If you cannot make a valid move,
                     your turn is skipped. If neither player can move, the game
                     ends.
@@ -258,10 +258,10 @@ export default function HowToPlayPage() {
             </CardContent>
           </Card>
 
-          <Card className="border-2 hover:shadow-lg transition-shadow">
+          <Card className="border border-white/10 bg-card/85 hover:border-emerald-400/30 transition-colors">
             <CardHeader>
               <div className="flex items-center gap-3">
-                <Trophy className="h-5 w-5 md:h-6 md:w-6 text-black" />
+                <Trophy className="h-5 w-5 md:h-6 md:w-6 text-amber-300" />
                 <CardTitle className="text-xl md:text-2xl">Endgame</CardTitle>
               </div>
               <CardDescription className="text-base md:text-lg">
@@ -270,17 +270,20 @@ export default function HowToPlayPage() {
             </CardHeader>
             <CardContent>
               <div className="text-center space-y-4">
-                <div className="grid grid-cols-8 gap-0.5 sm:gap-1 w-48 sm:w-64 mx-auto bg-black p-1 sm:p-2 rounded">
+                <div className="grid grid-cols-8 gap-0.5 sm:gap-1 w-48 sm:w-64 mx-auto bg-slate-950 p-1 sm:p-2 rounded-lg border border-white/10">
                   {Array.from({ length: 64 }).map((_, i) => {
-                    const isBlack = Math.random() > 0.4;
+                    // Deterministic 35 Black / 29 White endgame board
+                    const isBlack = i < 35;
                     return (
                       <div
                         key={i}
-                        className="w-5 h-5 sm:w-6 sm:h-6 bg-green-600 border border-black flex items-center justify-center"
+                        className="w-5 h-5 sm:w-6 sm:h-6 bg-emerald-800 border border-emerald-950 flex items-center justify-center rounded-[2px]"
                       >
                         <div
                           className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full ${
-                            isBlack ? "bg-black" : "bg-white"
+                            isBlack
+                              ? "bg-slate-950 ring-1 ring-white/30"
+                              : "bg-slate-100 ring-1 ring-slate-300"
                           }`}
                         />
                       </div>
@@ -290,7 +293,7 @@ export default function HowToPlayPage() {
                 <div className="flex flex-col sm:flex-row justify-center gap-4 sm:gap-8">
                   <div className="text-center">
                     <div className="flex items-center gap-2 justify-center mb-1">
-                      <div className="w-4 h-4 rounded-full bg-black" />
+                      <div className="w-4 h-4 rounded-full bg-slate-950 ring-1 ring-white/40" />
                       <span className="font-bold text-sm md:text-base">
                         Black: 35
                       </span>
@@ -298,14 +301,14 @@ export default function HowToPlayPage() {
                   </div>
                   <div className="text-center">
                     <div className="flex items-center gap-2 justify-center mb-1">
-                      <div className="w-4 h-4 rounded-full bg-white border border-gray-300" />
+                      <div className="w-4 h-4 rounded-full bg-slate-100 border border-slate-300" />
                       <span className="font-bold text-sm md:text-base">
                         White: 29
                       </span>
                     </div>
                   </div>
                 </div>
-                <p className="text-base md:text-lg font-semibold text-green-600">
+                <p className="text-base md:text-lg font-semibold text-emerald-400">
                   Black Wins!
                 </p>
               </div>
@@ -314,15 +317,15 @@ export default function HowToPlayPage() {
         </div>
 
         {/* Tips & Strategies */}
-        <Card className="border-2 mb-8 md:mb-12">
+        <Card className="border border-white/10 bg-card/85 mb-8 md:mb-12">
           <Collapsible>
             <CollapsibleTrigger asChild>
-              <CardHeader className="cursor-pointer hover:bg-gray-50 transition-colors">
+              <CardHeader className="cursor-pointer hover:bg-white/[0.04] transition-colors rounded-t-xl">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-xl md:text-2xl">
-                    Tips & Strategies
+                    Tips &amp; Strategies
                   </CardTitle>
-                  <ChevronDown className="h-4 w-4 md:h-5 md:w-5" />
+                  <ChevronDown className="h-4 w-4 md:h-5 md:w-5 text-muted-foreground" />
                 </div>
                 <CardDescription className="text-base md:text-lg">
                   Advanced tactics to improve your game
@@ -333,36 +336,36 @@ export default function HowToPlayPage() {
               <CardContent className="space-y-6">
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   <div className="space-y-4">
-                    <h4 className="font-semibold text-base md:text-lg">
+                    <h3 className="font-semibold text-base md:text-lg text-emerald-300">
                       Key Strategies:
-                    </h4>
+                    </h3>
                     <ul className="space-y-3">
                       <li className="flex items-start gap-3">
-                        <div className="w-2 h-2 rounded-full bg-black mt-2 flex-shrink-0" />
-                        <div className="text-sm md:text-base">
-                          <strong>Control the corners:</strong> Corner pieces
+                        <div className="w-2 h-2 rounded-full bg-emerald-400 mt-2 flex-shrink-0" />
+                        <div className="text-sm md:text-base text-muted-foreground">
+                          <strong className="text-foreground">Control the corners:</strong> Corner pieces
                           cannot be flipped and provide stable positions.
                         </div>
                       </li>
                       <li className="flex items-start gap-3">
-                        <div className="w-2 h-2 rounded-full bg-black mt-2 flex-shrink-0" />
-                        <div className="text-sm md:text-base">
-                          <strong>Secure the edges:</strong> Edge pieces are
+                        <div className="w-2 h-2 rounded-full bg-emerald-400 mt-2 flex-shrink-0" />
+                        <div className="text-sm md:text-base text-muted-foreground">
+                          <strong className="text-foreground">Secure the edges:</strong> Edge pieces are
                           harder to flip than center pieces.
                         </div>
                       </li>
                       <li className="flex items-start gap-3">
-                        <div className="w-2 h-2 rounded-full bg-black mt-2 flex-shrink-0" />
-                        <div className="text-sm md:text-base">
-                          <strong>Avoid X-squares:</strong> Squares diagonally
+                        <div className="w-2 h-2 rounded-full bg-emerald-400 mt-2 flex-shrink-0" />
+                        <div className="text-sm md:text-base text-muted-foreground">
+                          <strong className="text-foreground">Avoid X-squares:</strong> Squares diagonally
                           adjacent to corners can give your opponent corner
                           access.
                         </div>
                       </li>
                       <li className="flex items-start gap-3">
-                        <div className="w-2 h-2 rounded-full bg-black mt-2 flex-shrink-0" />
-                        <div className="text-sm md:text-base">
-                          <strong>Mobility matters:</strong> Try to maximize
+                        <div className="w-2 h-2 rounded-full bg-emerald-400 mt-2 flex-shrink-0" />
+                        <div className="text-sm md:text-base text-muted-foreground">
+                          <strong className="text-foreground">Mobility matters:</strong> Try to maximize
                           your options while limiting your opponent&apos;s.
                         </div>
                       </li>
@@ -370,9 +373,9 @@ export default function HowToPlayPage() {
                   </div>
 
                   <div className="space-y-4">
-                    <h4 className="font-semibold text-base md:text-lg">
+                    <h3 className="font-semibold text-base md:text-lg text-amber-300">
                       Advanced Tips:
-                    </h4>
+                    </h3>
                     <ul className="space-y-3">
                       <li className="flex items-start gap-3">
                         <div className="w-2 h-2 rounded-full bg-white border border-gray-400 mt-2 flex-shrink-0" />

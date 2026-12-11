@@ -29,6 +29,7 @@ import {
   completeTutorial,
 } from "@/lib/redux/slices/userSlice";
 import { TutorialDialog } from "@/components/tutorial-dialog";
+import { PlayerInfoBar } from "@/components/player-info-bar";
 
 function getRandomColor(): "black" | "white" {
   return Math.random() < 0.5 ? "black" : "white";
@@ -55,9 +56,13 @@ export default function AIGamePage() {
   const gameOverDialogShownRef = useRef<boolean>(false);
   const [showTutorial, setShowTutorial] = useState(false);
   const [isGameEnding, setIsGameEnding] = useState(false);
-  const [playerColor, setPlayerColor] = useState<"black" | "white">(
-    getRandomColor
-  );
+  const [showGameOverModal, setShowGameOverModal] = useState(false);
+  // Deterministic initial state for SSR to prevent React hydration mismatch
+  const [playerColor, setPlayerColor] = useState<"black" | "white">("black");
+
+  useEffect(() => {
+    setPlayerColor(getRandomColor());
+  }, []);
 
   const {
     gameState,
@@ -92,23 +97,28 @@ export default function AIGamePage() {
     }
   }, [dispatch, currentDifficulty]);
 
-  // Record game result when game is over
+  // Record game result & show Game Over modal for both guests and signed-in users
   useEffect(() => {
     if (
       gameState.isGameOver &&
-      !gameRecordedRef.current &&
-      !gameOverDialogShownRef.current &&
-      user
+      !gameOverDialogShownRef.current
     ) {
       gameOverDialogShownRef.current = true;
       setIsGameEnding(true);
+      setShowGameOverModal(true);
+
       const winner = gameState.winner;
+      const playerWon = winner === playerColor;
+      const isDraw = winner === "draw";
+
+      if (!user || gameRecordedRef.current) {
+        return;
+      }
+      gameRecordedRef.current = true;
+
       const duration = Math.floor(
         (Date.now() - gameStartTimeRef.current) / 1000
       );
-
-      const playerWon = winner === playerColor;
-      const isDraw = winner === "draw";
 
       // Increment game stats in Redux
       dispatch(
@@ -319,64 +329,70 @@ export default function AIGamePage() {
   const isPlayerTurn = gameState.currentPlayer === playerColor;
 
   return (
-    <div className="min-h-screen bg-black relative">
-      {/* Grid background pattern */}
-      <div
-        className="absolute inset-0 w-full h-full"
-        style={{
-          backgroundImage: `
-               linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px), 
-               linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px)
-             `,
-          backgroundSize: "40px 40px",
-        }}
-      ></div>
-      <div className="flex flex-col lg:flex-row min-h-[calc(100vh-4rem)] relative z-10">
+    <div className="min-h-[100dvh] bg-obsidian-mesh relative">
+      <div className="flex flex-col lg:flex-row min-h-[100dvh] relative z-10">
         {/* Main Game Area */}
-        <div className="flex-1 flex items-center justify-center p-4 md:p-8">
-          <div className="w-full max-w-3xl">
+        <div className="flex-1 flex items-center justify-center p-3 sm:p-6 md:p-8">
+          <div className="w-full max-w-2xl">
             {/* Game Header */}
-            <div className="mb-6 text-center">
-              <div className="flex items-center justify-between mb-4">
+            <div className="mb-4 sm:mb-6 text-center">
+              <div className="flex items-center justify-between mb-3">
                 <Link href="/">
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="text-gray-300 hover:text-white"
+                    className="min-h-[44px] text-muted-foreground hover:text-foreground"
                   >
                     <ArrowLeft className="w-4 h-4 mr-2" />
                     Back
                   </Button>
                 </Link>
-                <div className="flex gap-2">
+                <div className="flex gap-1.5">
                   <Button
                     variant="ghost"
-                    size="sm"
+                    size="icon"
+                    aria-label="Game settings"
                     onClick={() => dispatch(setShowSettingsDialog(true))}
-                    className="text-gray-300 hover:text-white"
+                    className="h-11 w-11 text-muted-foreground hover:text-foreground"
                   >
                     <Settings className="w-4 h-4" />
                   </Button>
                   <Button
                     variant="ghost"
-                    size="sm"
-                    onClick={handleRestart}
-                    className="text-gray-300 hover:text-white"
+                    size="icon"
+                    aria-label="Restart game"
+                    onClick={() => {
+                      setShowGameOverModal(false);
+                      handleRestart();
+                    }}
+                    className="h-11 w-11 text-muted-foreground hover:text-foreground"
                   >
                     <RotateCcw className="w-4 h-4" />
                   </Button>
                 </div>
               </div>
-              <h1 className="text-2xl font-bold text-white mb-2">
+              <h1 className="font-display text-xl sm:text-2xl font-bold text-foreground mb-1">
                 VS AI ({currentDifficulty})
               </h1>
-              <p className={`text-sm ${getDifficultyColor(currentDifficulty)}`}>
+              <p className={`text-xs sm:text-sm ${getDifficultyColor(currentDifficulty)}`}>
                 {!gameStarted
                   ? `You are ${playerColor}. Press Start to begin!`
                   : isAiThinking
                   ? "AI is thinking..."
                   : `Playing as ${playerColor} against ${currentDifficulty} AI`}
               </p>
+            </div>
+
+            {/* Compact Mobile Opponent Bar */}
+            <div className="lg:hidden mb-3">
+              <PlayerInfoBar
+                name={`AI (${currentDifficulty})`}
+                color={aiColor}
+                score={aiColor === "black" ? gameState.blackScore : gameState.whiteScore}
+                isTurn={gameStarted && !gameState.isGameOver && gameState.currentPlayer === aiColor}
+                statusText={isAiThinking ? "Thinking..." : undefined}
+                isOpponent
+              />
             </div>
 
             {/* Start Game Overlay */}
@@ -445,11 +461,21 @@ export default function AIGamePage() {
                 isAiThinking={isAiThinking}
               />
             )}
+
+            {/* Compact Mobile Player Bar */}
+            <div className="lg:hidden mt-3">
+              <PlayerInfoBar
+                name={user?.displayName || user?.primaryEmail?.split("@")[0] || "You"}
+                color={playerColor}
+                score={playerColor === "black" ? gameState.blackScore : gameState.whiteScore}
+                isTurn={gameStarted && !gameState.isGameOver && gameState.currentPlayer === playerColor}
+              />
+            </div>
           </div>
         </div>
 
         {/* Sidebar */}
-        <div className="w-full lg:w-80 p-4 lg:p-6 border-t lg:border-t-0 lg:border-l border-gray-700">
+        <div className="w-full lg:w-80 p-4 lg:p-6 border-t lg:border-t-0 lg:border-l border-white/10">
           <GameSidebar
             currentPlayer={gameState.currentPlayer as "black" | "white"}
             playerColor={playerColor}
@@ -462,9 +488,12 @@ export default function AIGamePage() {
             gameMode="ai"
             gameStatus={gameState.isGameOver ? "finished" : "playing"}
             onResign={handleResign}
-            onRestart={handleRestart}
+            onRestart={() => {
+              setShowGameOverModal(false);
+              handleRestart();
+            }}
             onUndo={handleUndo}
-            canUndo={gameState.moveHistory.length > 0 && !isAiThinking}
+            canUndo={gameState.canUndo && !isAiThinking}
             isAiThinking={isAiThinking}
             difficulty={currentDifficulty}
             onDifficultyChange={handleDifficultyChange}
@@ -474,6 +503,38 @@ export default function AIGamePage() {
           />
         </div>
       </div>
+
+      {/* Game Over Dialog (works for both guests and signed-in users) */}
+      <Dialog open={showGameOverModal && gameState.isGameOver} onOpenChange={setShowGameOverModal}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="font-display text-2xl">
+              {gameState.winner === "draw"
+                ? "It's a Draw!"
+                : gameState.winner === playerColor
+                  ? "Victory!"
+                  : "AI Wins"}
+            </DialogTitle>
+            <DialogDescription>
+              Final Score — Black: {gameState.blackScore} · White: {gameState.whiteScore}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setShowGameOverModal(false)}>
+              Review Board
+            </Button>
+            <Button
+              className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold"
+              onClick={() => {
+                setShowGameOverModal(false);
+                handleRestart();
+              }}
+            >
+              Play Again
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Resign Confirmation Dialog */}
       <Dialog

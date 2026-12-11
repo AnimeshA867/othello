@@ -578,6 +578,7 @@ export default function FriendGamePage() {
                             <Button
                               variant="outline"
                               size="icon"
+                              aria-label="Copy room ID"
                               onClick={handleCopyRoomId}
                             >
                               <Copy className="w-4 h-4" />
@@ -651,10 +652,10 @@ export default function FriendGamePage() {
                 >
                   Offer Draw
                 </Button> */}
-                {moveCount < 2 && (
+                {Math.max(0, moveCount - 4) < 2 && (
                   <Button
                     variant="outline"
-                    className="w-full bg-transparent border-red-500/30 text-red-400 hover:bg-red-500 hover:text-white"
+                    className="w-full min-h-[44px] bg-transparent border-red-500/30 text-red-400 hover:bg-red-500 hover:text-white"
                     onClick={confirmResign}
                   >
                     Abort Match
@@ -682,18 +683,28 @@ export default function FriendGamePage() {
               Create a new game room or join an existing one using a Room ID.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4 py-4">
+          <div className="grid gap-3 py-4">
             <Button
               onClick={handleCreateRoom}
-              className={`w-full ${
+              className={`w-full min-h-[44px] ${
                 !user
-                  ? "bg-blue-600/50 hover:bg-blue-700/50 text-white relative"
-                  : "bg-blue-600 hover:bg-blue-700 text-white"
+                  ? "bg-emerald-600/50 hover:bg-emerald-700/50 text-white relative"
+                  : "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold"
               }`}
             >
               {!user && <Lock className="w-4 h-4 mr-2" />}
               Create New Room
             </Button>
+            <Link href="/" className="w-full">
+              <Button
+                type="button"
+                variant="ghost"
+                className="w-full min-h-[44px] text-muted-foreground hover:text-foreground"
+              >
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Back to Home
+              </Button>
+            </Link>
             {!user && (
               <p className="text-xs text-yellow-400 text-center -mt-2">
                 🔒 Sign in to create rooms
