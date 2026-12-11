@@ -101,7 +101,7 @@ export function OthelloBoard({
   return (
     <div
       className={cn(
-        "relative w-full max-w-[min(94vw,560px)] mx-auto select-none",
+        "relative isolate w-full max-w-[min(94vw,560px)] mx-auto select-none",
         className,
       )}
     >
@@ -188,7 +188,7 @@ export function OthelloBoard({
 
                 {/* Disc */}
                 {cell && (
-                  <div className="relative z-10 w-[82%] h-[82%]">
+                  <div className="relative w-[82%] h-[82%]">
                     <OthelloPiece3D
                       color={cell}
                       isFlipping={flipping}

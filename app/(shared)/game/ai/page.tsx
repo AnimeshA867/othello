@@ -396,40 +396,37 @@ export default function AIGamePage() {
                   disabled={true}
                   isAiThinking={false}
                 />
-                <div className="absolute inset-0 bg-black/60 backdrop-blur-sm rounded-xl flex flex-col items-center justify-center gap-4">
-                  <div className="text-center">
-                    <p className="text-white text-lg font-semibold mb-1">
+                <div className="absolute inset-0 z-30 bg-black/55 rounded-[4px] flex items-center justify-center p-4">
+                  <div className="bg-[#262421] border border-white/10 rounded-lg px-7 py-6 text-center shadow-2xl w-full max-w-[280px]">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#9b9995] mb-3">
                       You are playing as
                     </p>
-                    <div className="flex items-center justify-center gap-3 mb-4">
-                      <div
-                        className={`w-8 h-8 rounded-full ${
-                          playerColor === "black" ? "bg-black border-2 border-gray-300" : "bg-white"
+                    <div className="flex items-center justify-center gap-2.5 mb-2">
+                      <span
+                        className={`w-7 h-7 rounded-full ${
+                          playerColor === "black"
+                            ? "bg-[#161616] border border-white/40"
+                            : "bg-[#f2f2f2] border border-black/20"
                         }`}
-                        style={{
-                          boxShadow:
-                            playerColor === "black"
-                              ? "0 4px 8px rgba(0, 0, 0, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.1)"
-                              : "0 4px 8px rgba(0, 0, 0, 0.2), inset 0 1px 2px rgba(0, 0, 0, 0.1)",
-                        }}
                       />
                       <span className="text-white text-xl font-bold capitalize">
                         {playerColor}
                       </span>
                     </div>
-                    <p className="text-gray-400 text-sm mb-6">
+                    <p className="text-[#b3b1ad] text-xs mb-5">
                       {playerColor === "black"
-                        ? "You go first!"
-                        : "AI (Black) will go first"}
+                        ? "You make the first move"
+                        : "Bot (Black) moves first"}
                     </p>
+                    <button
+                      type="button"
+                      onClick={handleStartGame}
+                      className="w-full min-h-[44px] rounded-md font-bold text-base flex items-center justify-center gap-2 btn-tactile-primary"
+                    >
+                      <Play className="w-4 h-4 fill-current" />
+                      Play
+                    </button>
                   </div>
-                  <Button
-                    onClick={handleStartGame}
-                    className="bg-green-600 hover:bg-green-700 text-white px-8 py-3 text-lg font-semibold transition-all duration-300 transform hover:scale-105"
-                  >
-                    <Play className="w-5 h-5 mr-2" />
-                    Start Game
-                  </Button>
                 </div>
               </div>
             )}
