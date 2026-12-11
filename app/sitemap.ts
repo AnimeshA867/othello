@@ -1,41 +1,51 @@
 import type { MetadataRoute } from "next";
-
-const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://othello-game.online";
+import { SITE_URL } from "@/lib/seo";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const currentDate = new Date();
+  const now = new Date();
 
   return [
     {
-      url: siteUrl,
-      lastModified: currentDate,
+      url: SITE_URL,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 1.0,
+    },
+    {
+      url: `${SITE_URL}/game/ai`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.9,
+    },
+    {
+      url: `${SITE_URL}/game/ranked`,
+      lastModified: now,
       changeFrequency: "daily",
-      priority: 1,
-    },
-    {
-      url: `${siteUrl}/game/ai`,
-      lastModified: currentDate,
-      changeFrequency: "weekly",
       priority: 0.9,
     },
     {
-      url: `${siteUrl}/game/friend`,
-      lastModified: currentDate,
+      url: `${SITE_URL}/game/friend`,
+      lastModified: now,
       changeFrequency: "weekly",
-      priority: 0.9,
+      priority: 0.85,
     },
     {
-      url: `${siteUrl}/game/ranked`,
-      lastModified: currentDate,
-      changeFrequency: "weekly",
-      priority: 0.9,
-    },
-    {
-      url: `${siteUrl}/how-to-play`,
-      lastModified: currentDate,
+      url: `${SITE_URL}/how-to-play`,
+      lastModified: now,
       changeFrequency: "monthly",
       priority: 0.8,
+    },
+    {
+      url: `${SITE_URL}/leaderboard`,
+      lastModified: now,
+      changeFrequency: "daily",
+      priority: 0.8,
+    },
+    {
+      url: `${SITE_URL}/roadmap`,
+      lastModified: now,
+      changeFrequency: "monthly",
+      priority: 0.5,
     },
   ];
 }

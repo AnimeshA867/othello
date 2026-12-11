@@ -1,32 +1,63 @@
 {
-  "name": "Overturn - Classic Strategy Board Game",
+  "id": "/",
+  "name": "Overturn — Classic Othello & Reversi Strategy Game",
   "short_name": "Overturn",
-  "description": "Play Othello (Reversi) online for free! Challenge AI, play with friends, or compete in ranked matches.",
+  "description": "Play Othello (Reversi) online for free. Challenge adaptive AI, create private friend rooms, or climb the global ranked ELO ladder.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
-  "orientation": "any",
+  "display_override": ["standalone", "minimal-ui"],
+  "background_color": "#07090d",
+  "theme_color": "#07090d",
+  "orientation": "portrait-primary",
+  "categories": ["games", "board", "strategy"],
   "icons": [
     {
-      "src": "/favicon.ico",
+      "src": "/icons/icon-192x192.png",
       "sizes": "192x192",
-      "type": "image/ico",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "/favicon.png",
+      "src": "/icons/icon-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
-  "categories": ["games", "entertainment", "board"],
-  "screenshots": [
+  "shortcuts": [
     {
-      "src": "/screenshot-1.png",
-      "sizes": "1280x720",
-      "type": "image/png"
+      "name": "Play vs AI",
+      "short_name": "AI Match",
+      "description": "Start a game against the Othello AI",
+      "url": "/game/ai",
+      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Ranked Ladder",
+      "short_name": "Ranked",
+      "description": "Find a competitive ranked match",
+      "url": "/game/ranked",
+      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Play with a Friend",
+      "short_name": "Friend",
+      "description": "Create or join a private room",
+      "url": "/game/friend",
+      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
     }
   ]
 }
