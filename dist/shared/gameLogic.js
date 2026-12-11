@@ -44,6 +44,8 @@ function createInitialGameState() {
         lastMove: null,
         isGameOver: false,
         winner: null,
+        drawOfferedBy: null,
+        rematchOfferedBy: null,
         moveHistory: [],
     };
 }
@@ -182,9 +184,21 @@ function makeMove(gameState, row, col) {
         lastMove: { row, col },
         isGameOver,
         winner,
+        drawOfferedBy: null,
+        rematchOfferedBy: null,
         moveHistory,
     };
 }
 function isValidMove(gameState, row, col) {
+    if (gameState.isGameOver)
+        return false;
+    if (!Number.isInteger(row) ||
+        !Number.isInteger(col) ||
+        row < 0 ||
+        row >= 8 ||
+        col < 0 ||
+        col >= 8) {
+        return false;
+    }
     return gameState.validMoves.some((move) => move.row === row && move.col === col);
 }

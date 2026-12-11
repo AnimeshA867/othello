@@ -7,11 +7,25 @@ import type {
   GameState,
 } from "../../shared/gameLogic";
 import { createInitialGameState, generateRoomId } from "../../shared/gameLogic";
-import { v4 as uuidv4 } from "uuid";
 
-// In-memory database for rooms (would use MongoDB in production)
+// In-memory database for rooms
 const rooms = new Map<string, Room>();
 const playerToRoom = new Map<string, string>();
+
+function generateUniqueRoomId(): string {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const id = generateRoomId();
+    if (!rooms.has(id)) {
+      return id;
+    }
+  }
+  return `${generateRoomId()}${Date.now().toString(36).slice(-2).toUpperCase()}`;
+}
+
+export function clearAllRooms(): void {
+  rooms.clear();
+  playerToRoom.clear();
+}
 
 function assignRandomMatchColors(room: Room): void {
   if (room.players.length !== 2) {
@@ -37,7 +51,11 @@ export async function findOrCreateRoom(
   const availableRooms: Room[] = [];
 
   for (const room of rooms.values()) {
-    if (room.status === "waiting" && room.rankSetType === rankSetType) {
+    if (
+      room.status === "waiting" &&
+      !room.isPrivate &&
+      room.rankSetType === rankSetType
+    ) {
       availableRooms.push(room);
     }
   }
@@ -68,8 +86,8 @@ export async function findOrCreateRoom(
     console.log(`Player ${playerName || userId} joined room ${room.roomId}`);
     return room;
   } else {
-    // Create new room
-    const roomId = generateRoomId();
+    // Create new public matchmaking room
+    const roomId = generateUniqueRoomId();
 
     const player: Player = {
       id: userId,
@@ -83,6 +101,7 @@ export async function findOrCreateRoom(
       players: [player],
       rankSetType,
       status: "waiting",
+      isPrivate: false,
       gameState: createInitialGameState(),
       createdAt: new Date(),
     };
@@ -96,15 +115,15 @@ export async function findOrCreateRoom(
 }
 
 /**
- * Create a new room with a generated ID
+ * Create a new private room with a generated ID
  */
 export function createRoom(
   userId: string,
   playerName: string | undefined,
   userRank: number = 1000,
-  rankSetType: RankSetType = "beginner",
+  rankSetType: RankSetType = "custom",
 ): Room {
-  const roomId = generateRoomId();
+  const roomId = generateUniqueRoomId();
   console.log(
     `Creating new room with ID ${roomId} for player ${playerName || userId}`,
   );
@@ -122,6 +141,7 @@ export function createRoom(
     players: [player],
     rankSetType,
     status: "waiting",
+    isPrivate: true,
     gameState: createInitialGameState(),
     createdAt: new Date(),
   };
@@ -254,15 +274,9 @@ export function removePlayerFromRoom(userId: string): void {
   if (room.players.length === 0) {
     rooms.delete(roomId);
     console.log(`Room ${roomId} removed (empty)`);
-  } else {
-    // If one player remains, keep room available for a new opponent.
-    if (room.status === "active") {
-      room.status = "waiting";
-      room.gameState = createInitialGameState();
-      console.log(
-        `Room ${roomId} reset to waiting after player disconnect (1 player remaining)`,
-      );
-    }
+  } else if (room.status === "active" && !room.gameState.isGameOver) {
+    // Only reset an unfinished active room; finished games must stay finished
+    room.status = "finished";
   }
 
   // Remove player from mapping

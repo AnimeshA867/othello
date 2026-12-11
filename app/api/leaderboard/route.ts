@@ -1,9 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
-    // Fetch all users with their game stats
+    // Query top 100 players directly in the database
     const users = await prisma.user.findMany({
       include: {
         gameStats: true,
@@ -11,36 +11,35 @@ export async function GET(request: NextRequest) {
       where: {
         gameStats: {
           totalGames: {
-            gt: 0, // Only users who have played at least one game
+            gt: 0,
           },
         },
       },
+      orderBy: {
+        gameStats: {
+          eloRating: "desc",
+        },
+      },
+      take: 100,
     });
 
-    // Sort and format the leaderboard
     const leaderboard = users
       .filter((user) => user.gameStats !== null)
-      .sort((a, b) => {
-        // Sort by ELO rating in descending order
-        return (b.gameStats?.eloRating || 0) - (a.gameStats?.eloRating || 0);
-      })
-      .slice(0, 100) // Top 100 players
       .map((user, index) => {
+        const stats = user.gameStats!;
         const winRate =
-          user.gameStats!.totalGames > 0
-            ? Math.round(
-                (user.gameStats!.wins / user.gameStats!.totalGames) * 100
-              )
+          stats.totalGames > 0
+            ? Math.round((stats.wins / stats.totalGames) * 100)
             : 0;
 
         return {
           rank: index + 1,
           username: user.username,
           displayName: user.displayName || user.username,
-          eloRating: user.gameStats!.eloRating,
-          wins: user.gameStats!.wins,
-          losses: user.gameStats!.losses,
-          totalGames: user.gameStats!.totalGames,
+          eloRating: stats.eloRating,
+          wins: stats.wins,
+          losses: stats.losses,
+          totalGames: stats.totalGames,
           winRate,
         };
       });

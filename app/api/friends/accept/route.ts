@@ -52,28 +52,35 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Update friend request status
-    await prisma.friendRequest.update({
-      where: { id: requestId },
-      data: { status: "accepted" },
-    });
+    if (friendRequest.status !== "pending") {
+      return NextResponse.json(
+        { error: "Friend request is no longer pending" },
+        { status: 400 }
+      );
+    }
 
-    // Create bidirectional friendship records
-    await prisma.friendship.createMany({
-      data: [
-        {
-          userId: friendRequest.receiverId,
-          friendId: friendRequest.senderId,
-          status: "accepted",
-        },
-        {
-          userId: friendRequest.senderId,
-          friendId: friendRequest.receiverId,
-          status: "accepted",
-        },
-      ],
-      skipDuplicates: true,
-    });
+    // Update request and create bidirectional friendship atomically
+    await prisma.$transaction([
+      prisma.friendRequest.update({
+        where: { id: requestId },
+        data: { status: "accepted" },
+      }),
+      prisma.friendship.createMany({
+        data: [
+          {
+            userId: friendRequest.receiverId,
+            friendId: friendRequest.senderId,
+            status: "accepted",
+          },
+          {
+            userId: friendRequest.senderId,
+            friendId: friendRequest.receiverId,
+            status: "accepted",
+          },
+        ],
+        skipDuplicates: true,
+      }),
+    ]);
 
     return NextResponse.json({
       success: true,

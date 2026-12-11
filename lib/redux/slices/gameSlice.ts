@@ -84,7 +84,7 @@ const gameSlice = createSlice({
       action: PayloadAction<{ name: string; elo?: number }>
     ) => {
       state.opponentName = action.payload.name;
-      state.opponentElo = action.payload.elo || null;
+      state.opponentElo = action.payload.elo ?? null;
     },
     startGame: (state) => {
       state.gameStartTime = Date.now();
@@ -108,8 +108,9 @@ const gameSlice = createSlice({
     resetGame: (state) => {
       return {
         ...initialState,
-        gameType: state.gameType, // Preserve game type
-        difficulty: state.difficulty, // Preserve difficulty
+        mode: state.mode,
+        gameType: state.gameType,
+        difficulty: state.difficulty,
       };
     },
   },

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { stackServerApp } from "@/lib/stack";
 import { ensureUserExists } from "@/lib/ensure-user";
 import { prisma } from "@/lib/prisma";
@@ -22,8 +23,33 @@ export async function POST(request: NextRequest) {
     }
 
     const body: RecordGameRequest = await request.json();
-    const { mode, won, draw, score, opponentScore, duration, difficulty } =
-      body;
+    const { mode, won, draw, difficulty } = body;
+
+    if (mode !== "ai" && mode !== "friend" && mode !== "ranked") {
+      return NextResponse.json({ error: "Invalid game mode" }, { status: 400 });
+    }
+    if (typeof won !== "boolean") {
+      return NextResponse.json({ error: "Invalid win state" }, { status: 400 });
+    }
+
+    const score =
+      typeof body.score === "number" && Number.isFinite(body.score)
+        ? Math.max(0, Math.min(64, Math.round(body.score)))
+        : 0;
+    const opponentScore =
+      typeof body.opponentScore === "number" &&
+      Number.isFinite(body.opponentScore)
+        ? Math.max(0, Math.min(64, Math.round(body.opponentScore)))
+        : 0;
+    if (score + opponentScore > 64) {
+      return NextResponse.json({ error: "Invalid board score" }, { status: 400 });
+    }
+    const duration =
+      typeof body.duration === "number" &&
+      Number.isFinite(body.duration) &&
+      body.duration >= 0
+        ? Math.min(Math.round(body.duration), 86400)
+        : 0;
 
     const dbUser = await ensureUserExists(user);
 
@@ -52,7 +78,7 @@ export async function POST(request: NextRequest) {
     const isPerfectGame = won && score === 64 && opponentScore === 0;
 
     // Update stats based on game mode
-    const updateData: any = {
+    const updateData: Prisma.GameStatsUpdateInput = {
       totalGames: { increment: 1 },
       currentWinStreak: newWinStreak,
       longestWinStreak: newLongestStreak,
@@ -133,6 +159,8 @@ export async function POST(request: NextRequest) {
       where: { userId: dbUser.id },
     });
 
+    let finalStats = newStats;
+
     if (newStats) {
       const winRate =
         newStats.totalGames > 0
@@ -157,7 +185,7 @@ export async function POST(request: NextRequest) {
         newRank = "Novice";
       }
 
-      await prisma.gameStats.update({
+      finalStats = await prisma.gameStats.update({
         where: { userId: dbUser.id },
         data: { rank: newRank },
       });
@@ -165,7 +193,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      stats: newStats,
+      stats: finalStats,
     });
   } catch (error) {
     console.error("Game record error:", error);

@@ -38,13 +38,19 @@ function buildBaseEmail(stackUser: StackUser): string {
   return `${stackUser.id.toLowerCase()}@stack.local`;
 }
 
-function isUniqueConstraintError(error: unknown): boolean {
-  return (
+function getUniqueConstraintTargets(error: unknown): string[] {
+  if (
     typeof error === "object" &&
     error !== null &&
-    "code" in error &&
-    (error as { code?: string }).code === "P2002"
-  );
+    "meta" in error &&
+    typeof (error as { meta?: { target?: unknown } }).meta?.target !==
+      "undefined"
+  ) {
+    const target = (error as { meta?: { target?: unknown } }).meta?.target;
+    if (Array.isArray(target)) return target.map(String);
+    if (typeof target === "string") return [target];
+  }
+  return [];
 }
 
 /**
@@ -101,15 +107,15 @@ export async function ensureUserExists(stackUser: StackUser) {
 
   const baseUsername = buildBaseUsername(stackUser);
   const baseEmail = buildBaseEmail(stackUser);
+  let useFallbackEmail = false;
 
-  // Retry a few times in case username/email collides with existing records.
+  // Retry a few times in case username/email collides or a concurrent request created this user.
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const suffix = attempt === 0 ? "" : `_${Math.floor(Math.random() * 10000)}`;
     const username = `${baseUsername}${suffix}`.slice(0, 28);
-    const email =
-      attempt === 0
-        ? baseEmail
-        : `${stackUser.id.toLowerCase()}_${attempt}@stack.local`;
+    const email = useFallbackEmail
+      ? `${stackUser.id.toLowerCase()}_${attempt}@stack.local`
+      : baseEmail;
 
     try {
       return await prisma.user.create({
@@ -131,29 +137,35 @@ export async function ensureUserExists(stackUser: StackUser) {
         },
       });
     } catch (error) {
-      if (!isUniqueConstraintError(error) || attempt === 4) {
+      const isP2002 =
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        (error as { code?: string }).code === "P2002";
+
+      if (!isP2002) {
+        throw error;
+      }
+
+      // Check if a concurrent request already created this user by stackId
+      const concurrentUser = await prisma.user.findUnique({
+        where: { stackId: stackUser.id },
+        include: { profile: true, gameStats: true },
+      });
+      if (concurrentUser) {
+        return concurrentUser;
+      }
+
+      const targets = getUniqueConstraintTargets(error);
+      if (targets.some((t) => t.toLowerCase().includes("email"))) {
+        useFallbackEmail = true;
+      }
+
+      if (attempt === 4) {
         throw error;
       }
     }
   }
 
-  // Defensive fallback: loop should always return or throw.
-  return prisma.user.create({
-    data: {
-      stackId: stackUser.id,
-      email: `${stackUser.id.toLowerCase()}@stack.local`,
-      username: `user_${Date.now()}`,
-      displayName: stackUser.displayName || null,
-      profile: {
-        create: {},
-      },
-      gameStats: {
-        create: {},
-      },
-    },
-    include: {
-      profile: true,
-      gameStats: true,
-    },
-  });
+  throw new Error("Failed to ensure user exists after retries");
 }

@@ -150,13 +150,22 @@ class EnhancedOthelloWebSocketServer {
     }
   }
 
+  private cleanupExistingPlayer(ws: ExtendedWebSocket) {
+    if (ws.playerId) {
+      removePlayerFromRoom(ws.playerId);
+      this.playerConnections.delete(ws.playerId);
+      ws.playerId = undefined;
+    }
+  }
+
   private createRoom(ws: ExtendedWebSocket, playerName?: string) {
+    this.cleanupExistingPlayer(ws);
     const playerId = uuidv4();
-    ws.playerId = playerId;
-    this.playerConnections.set(playerId, ws);
 
     try {
       const room = createRoom(playerId, playerName);
+      ws.playerId = playerId;
+      this.playerConnections.set(playerId, ws);
 
       this.sendMessage(ws, {
         type: "room_created",
@@ -167,8 +176,6 @@ class EnhancedOthelloWebSocketServer {
       this.sendMessage(ws, {
         type: "waiting_for_player",
       });
-
-      console.log(`Room ${room.roomId} created by ${playerName || playerId}`);
     } catch (error) {
       console.error("Error creating room:", error);
       this.sendError(ws, "Failed to create room");
@@ -176,19 +183,13 @@ class EnhancedOthelloWebSocketServer {
   }
 
   private joinRoom(ws: ExtendedWebSocket, roomId: string, playerName?: string) {
-    console.log(
-      `Attempting to join room ${roomId} with player ${
-        playerName || "Anonymous"
-      }`,
-    );
-
+    this.cleanupExistingPlayer(ws);
     const playerId = uuidv4();
-    ws.playerId = playerId;
-    this.playerConnections.set(playerId, ws);
 
     try {
       const room = joinRoom(roomId, playerId, playerName);
-      console.log(`Player ${playerId} successfully joined room ${roomId}`);
+      ws.playerId = playerId;
+      this.playerConnections.set(playerId, ws);
 
       // Find the joining player to get their assigned color
       const joiningPlayer = room.players.find((p) => p.id === playerId);
@@ -256,15 +257,14 @@ class EnhancedOthelloWebSocketServer {
     rank: number,
     playerName?: string,
   ) {
-    const playerId = uuidv4();
-    ws.playerId = playerId;
-    this.playerConnections.set(playerId, ws);
-
-    // Validate rank set type
+    // Validate rank set type before registering player
     if (!isValidRankSetType(rankSetType)) {
       this.sendError(ws, "Invalid rank set type");
       return;
     }
+
+    this.cleanupExistingPlayer(ws);
+    const playerId = uuidv4();
 
     try {
       // Find or create a room with matching rank set type
@@ -274,6 +274,8 @@ class EnhancedOthelloWebSocketServer {
         rank || 1000,
         rankSetType as RankSetType,
       );
+      ws.playerId = playerId;
+      this.playerConnections.set(playerId, ws);
 
       // If room is in waiting status, this is the first player
       if (room.status === "waiting") {
@@ -367,6 +369,11 @@ class EnhancedOthelloWebSocketServer {
         return;
       }
 
+      if (room.status !== "active" || room.gameState.isGameOver) {
+        this.sendError(ws, "Game is not active");
+        return;
+      }
+
       // Check if it's this player's turn
       const player = room.players.find((p) => p.id === playerId);
 
@@ -428,7 +435,24 @@ class EnhancedOthelloWebSocketServer {
   }
 
   private restartGame(ws: ExtendedWebSocket) {
-    // Implementation similar to existing websocket-server.ts
+    const playerId = ws.playerId;
+    if (!playerId) return;
+    const room = getRoomByPlayerId(playerId);
+    if (!room || room.players.length < 2) {
+      this.sendError(ws, "Cannot restart game");
+      return;
+    }
+
+    room.gameState = createInitialGameState();
+    room.status = "active";
+
+    this.broadcastToRoom(room.roomId, {
+      type: "game_restarted",
+    });
+    this.broadcastToRoom(room.roomId, {
+      type: "game_state",
+      gameState: room.gameState,
+    });
   }
 
   private getRoomInfo(ws: ExtendedWebSocket, roomId: string) {
@@ -437,6 +461,11 @@ class EnhancedOthelloWebSocketServer {
 
       if (!room) {
         this.sendError(ws, "Room not found");
+        return;
+      }
+
+      if (room.status !== "active" || room.gameState.isGameOver) {
+        this.sendError(ws, "Game is not active");
         return;
       }
 
@@ -459,8 +488,9 @@ class EnhancedOthelloWebSocketServer {
     }
   }
 
-  private resignGame(ws: WebSocket) {
-    const playerId = (ws as any).playerId;
+  private resignGame(ws: ExtendedWebSocket) {
+    const playerId = ws.playerId;
+    if (!playerId) return;
     const room = getRoomByPlayerId(playerId);
 
     if (!room) {
@@ -468,73 +498,81 @@ class EnhancedOthelloWebSocketServer {
       return;
     }
 
+    if (room.status !== "active" || room.gameState.isGameOver) {
+      return;
+    }
+
     const player = room.players.find((p) => p.id === playerId);
-    if (!player) return;
+    if (!player || !player.color) return;
+
+    const winner = player.color === "black" ? "white" : "black";
+    room.gameState = {
+      ...room.gameState,
+      isGameOver: true,
+      winner,
+      validMoves: [],
+      drawOfferedBy: null,
+      rematchOfferedBy: null,
+    };
+    room.status = "finished";
 
     this.broadcastToRoom(room.roomId, {
       type: "player_resigned",
       player: player.color,
     });
+
+    this.broadcastToRoom(room.roomId, {
+      type: "game_over",
+      winner,
+      blackScore: room.gameState.blackScore,
+      whiteScore: room.gameState.whiteScore,
+      reason: "resignation",
+    });
+
+    this.broadcastToRoom(room.roomId, {
+      type: "game_state",
+      gameState: room.gameState,
+    });
   }
 
-  private offerDraw(ws: WebSocket) {
-    const playerId = (ws as any).playerId;
+  private offerDraw(ws: ExtendedWebSocket) {
+    const playerId = ws.playerId;
+    if (!playerId) return;
     const room = getRoomByPlayerId(playerId);
 
-    if (!room) {
-      this.sendError(ws, "Room not found");
+    if (!room || room.status !== "active" || room.gameState.isGameOver) {
+      this.sendError(ws, "Room not found or game is not active");
       return;
     }
 
     const roomId = room.roomId;
-    console.log(
-      `[SERVER] Draw offer from player ${playerId} in room ${roomId}`,
-    );
-
-    if (!roomId) {
-      console.log("[SERVER] No room ID found for player offering draw");
-      return;
-    }
-
     const player = room.players.find((p) => p.id === playerId);
-    if (!player) {
-      console.log("[SERVER] Player not found in room for draw offer");
-      return;
-    }
+    if (!player || !player.color) return;
 
-    console.log(`[SERVER] Setting drawOfferedBy to ${player.color}`);
-
-    // Set a flag in the game state
     room.gameState = {
       ...room.gameState,
       drawOfferedBy: player.color,
     };
 
-    // Broadcast the draw offer to all players
     this.broadcastToRoom(roomId, {
       type: "draw_offered",
       player: player.color,
     });
-
-    console.log(`[SERVER] Draw offer broadcast to room ${roomId}`);
   }
 
-  private acceptDraw(ws: WebSocket) {
-    const playerId = (ws as any).playerId;
+  private acceptDraw(ws: ExtendedWebSocket) {
+    const playerId = ws.playerId;
+    if (!playerId) return;
 
     const room = getRoomByPlayerId(playerId);
-    if (!room) {
-      this.sendError(ws, "Room not found");
+    if (!room || room.status !== "active" || room.gameState.isGameOver) {
+      this.sendError(ws, "Room not found or game is not active");
       return;
     }
     const roomId = room.roomId;
 
-    if (!roomId) return;
-
-    if (!room) return;
-
     const player = room.players.find((p) => p.id === playerId);
-    if (!player) return;
+    if (!player || !player.color) return;
 
     // Verify there's an active draw offer and it wasn't made by this player
     if (
@@ -549,109 +587,86 @@ class EnhancedOthelloWebSocketServer {
       ...room.gameState,
       isGameOver: true,
       winner: "draw",
+      validMoves: [],
       drawOfferedBy: null,
     };
+    room.status = "finished";
 
-    // Broadcast the game over message
     this.broadcastToRoom(roomId, {
       type: "game_over",
       winner: "draw",
+      blackScore: room.gameState.blackScore,
+      whiteScore: room.gameState.whiteScore,
+      reason: "agreement",
     });
 
-    // Broadcast the final game state
     this.broadcastToRoom(roomId, {
       type: "game_state",
       gameState: room.gameState,
     });
   }
 
-  private declineDraw(ws: WebSocket) {
-    const playerId = (ws as any).playerId;
+  private declineDraw(ws: ExtendedWebSocket) {
+    const playerId = ws.playerId;
+    if (!playerId) return;
     const room = getRoomByPlayerId(playerId);
     if (!room) {
       this.sendError(ws, "Room not found");
       return;
     }
 
-    const roomId = room.roomId;
-    if (!roomId) return;
-
     const player = room.players.find((p) => p.id === playerId);
     if (!player) return;
 
-    // Remove the draw offer
     room.gameState = {
       ...room.gameState,
       drawOfferedBy: null,
     };
 
-    // Broadcast the decline
-    this.broadcastToRoom(roomId, {
+    this.broadcastToRoom(room.roomId, {
       type: "draw_declined",
       player: player.color,
     });
   }
 
-  private offerRematch(ws: WebSocket) {
-    const playerId = (ws as any).playerId;
+  private offerRematch(ws: ExtendedWebSocket) {
+    const playerId = ws.playerId;
+    if (!playerId) return;
     const room = getRoomByPlayerId(playerId);
 
-    if (!room) {
+    if (!room || room.players.length < 2) {
       this.sendError(ws, "Room not found");
       return;
     }
 
-    const roomId = room.roomId;
-    console.log(
-      `[SERVER] Rematch offer from player ${playerId} in room ${roomId}`,
-    );
-
-    if (!roomId) {
-      console.log("[SERVER] No room ID found for player offering rematch");
-      return;
-    }
-
     const player = room.players.find((p) => p.id === playerId);
-    if (!player) {
-      console.log("[SERVER] Player not found in room for rematch offer");
-      return;
-    }
+    if (!player || !player.color) return;
 
-    console.log(`[SERVER] Setting rematchOfferedBy to ${player.color}`);
-
-    // Set a flag in the game state
     room.gameState = {
       ...room.gameState,
       rematchOfferedBy: player.color,
     };
 
-    // Broadcast the rematch offer to all players
-    this.broadcastToRoom(roomId, {
+    this.broadcastToRoom(room.roomId, {
       type: "rematch_offered",
       player: player.color,
     });
-
-    console.log(`[SERVER] Rematch offer broadcast to room ${roomId}`);
   }
 
-  private acceptRematch(ws: WebSocket) {
-    const playerId = (ws as any).playerId;
+  private acceptRematch(ws: ExtendedWebSocket) {
+    const playerId = ws.playerId;
+    if (!playerId) return;
 
     const room = getRoomByPlayerId(playerId);
-    if (!room) {
+    if (!room || room.players.length < 2) {
       this.sendError(ws, "Room not found");
       return;
     }
     const roomId = room.roomId;
 
-    if (!roomId) return;
-
-    if (!room) return;
-
     const player = room.players.find((p) => p.id === playerId);
-    if (!player) return;
+    if (!player || !player.color) return;
 
-    // Verify there's an active rematch offer and it wasn't made by this player
     if (
       !room.gameState.rematchOfferedBy ||
       room.gameState.rematchOfferedBy === player.color
@@ -659,70 +674,69 @@ class EnhancedOthelloWebSocketServer {
       return;
     }
 
-    // Reset the game state
     room.gameState = createInitialGameState();
     room.status = "active";
 
-    // Broadcast the game restart
     this.broadcastToRoom(roomId, {
       type: "game_restarted",
     });
 
-    // Find the other player
     const blackPlayer = room.players.find((p) => p.color === "black");
+    const whitePlayer = room.players.find((p) => p.color === "white");
 
-    // Notify both players that the game is ready
     this.broadcastToRoom(room.roomId, {
       type: "game_ready",
       roomId: room.roomId,
       players: {
         black: blackPlayer?.name || "Player 1",
-        white: player.name || "Player 2",
+        white: whitePlayer?.name || "Player 2",
       },
     });
 
-    // Broadcast the new game state
     this.broadcastToRoom(roomId, {
       type: "game_state",
       gameState: room.gameState,
     });
   }
 
-  private declineRematch(ws: WebSocket) {
-    const playerId = (ws as any).playerId;
+  private declineRematch(ws: ExtendedWebSocket) {
+    const playerId = ws.playerId;
+    if (!playerId) return;
     const room = getRoomByPlayerId(playerId);
     if (!room) {
       this.sendError(ws, "Room not found");
       return;
     }
 
-    const roomId = room.roomId;
-    if (!roomId) return;
-
     const player = room.players.find((p) => p.id === playerId);
     if (!player) return;
 
-    // Remove the rematch offer
     room.gameState = {
       ...room.gameState,
       rematchOfferedBy: null,
     };
 
-    // Broadcast the decline
-    this.broadcastToRoom(roomId, {
+    this.broadcastToRoom(room.roomId, {
       type: "rematch_declined",
       player: player.color,
     });
   }
 
   private handleChatMessage(
-    ws: WebSocket,
+    ws: ExtendedWebSocket,
     message: string,
     senderName?: string,
   ) {
-    const playerId = (ws as any).playerId;
-    const room = getRoomByPlayerId(playerId);
+    const playerId = ws.playerId;
+    if (!playerId) return;
+    if (typeof message !== "string") return;
+    const trimmed = message.trim();
+    if (!trimmed || trimmed.length > 500) {
+      this.sendError(ws, "Chat message must be between 1 and 500 characters");
+      return;
+    }
 
+    const room = getRoomByPlayerId(playerId);
     if (!room) {
       this.sendError(ws, "Room not found");
       return;
@@ -734,12 +748,11 @@ class EnhancedOthelloWebSocketServer {
       return;
     }
 
-    // Broadcast the chat message to all players in the room
     this.broadcastToRoom(room.roomId, {
       type: "chat_message",
-      message: message,
+      message: trimmed,
       sender: player.color,
-      senderName: senderName || player.name || "Anonymous",
+      senderName: (senderName || player.name || "Anonymous").slice(0, 50),
       timestamp: Date.now(),
     });
   }
@@ -755,39 +768,46 @@ class EnhancedOthelloWebSocketServer {
       const room = getRoomByPlayerId(playerId);
 
       if (!room) {
+        this.playerConnections.delete(playerId);
         return;
       }
 
       const player = room.players.find((p) => p.id === playerId);
 
       if (!player) {
+        this.playerConnections.delete(playerId);
         return;
       }
 
-      // If game is active, notify the other player
-      if (room.status === "active") {
+      // If game is active and not already over, notify the other player and finish game
+      if (room.status === "active" && !room.gameState.isGameOver) {
         this.broadcastToRoom(room.roomId, {
           type: "player_disconnected",
           player: player.color,
           name: player.name,
         });
 
-        // Set game as finished, with other player as winner
         const otherPlayer = room.players.find((p) => p.id !== playerId);
 
         if (otherPlayer) {
-          room.gameState.isGameOver = true;
-          room.gameState.winner = otherPlayer.color;
+          room.gameState = {
+            ...room.gameState,
+            isGameOver: true,
+            winner: otherPlayer.color,
+            validMoves: [],
+          };
+          room.status = "finished";
 
           this.broadcastToRoom(room.roomId, {
             type: "game_over",
             winner: otherPlayer.color,
+            blackScore: room.gameState.blackScore,
+            whiteScore: room.gameState.whiteScore,
             reason: "disconnect",
           });
         }
       }
 
-      // Remove player from room
       removePlayerFromRoom(playerId);
       this.playerConnections.delete(playerId);
     } catch (error) {
@@ -816,20 +836,15 @@ class EnhancedOthelloWebSocketServer {
     this.sendMessage(ws, { type: "error", message });
   }
 
-  private broadcastToRoom(roomId: string, message: any) {
+  private broadcastToRoom(roomId: string, message: Record<string, unknown>) {
     const room = getRoom(roomId);
+    if (!room) return;
 
-    if (!room) {
-      return;
-    }
-
+    const payload = JSON.stringify(message);
     for (const player of room.players) {
-      // Find the socket for this player
-      const clients = Array.from(this.wss.clients) as ExtendedWebSocket[];
-      const socket = clients.find((client) => client.playerId === player.id);
-
+      const socket = this.playerConnections.get(player.id);
       if (socket && socket.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify(message));
+        socket.send(payload);
       }
     }
   }

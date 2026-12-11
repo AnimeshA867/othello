@@ -18,7 +18,22 @@ export async function POST(request: NextRequest) {
     }
 
     const body: AbandonGameRequest = await request.json();
-    const { mode, duration, moveCount } = body;
+    const { mode } = body;
+
+    if (mode !== "friend" && mode !== "ranked") {
+      return NextResponse.json({ error: "Invalid game mode" }, { status: 400 });
+    }
+
+    const moveCount =
+      typeof body.moveCount === "number" && Number.isFinite(body.moveCount)
+        ? body.moveCount
+        : 0;
+    if (moveCount > 2) {
+      return NextResponse.json(
+        { error: "Cannot abandon after more than 2 moves; use disconnect instead" },
+        { status: 400 },
+      );
+    }
 
     const dbUser = await ensureUserExists(user);
 
@@ -37,16 +52,14 @@ export async function POST(request: NextRequest) {
       where: { userId: dbUser.id },
     });
 
-    // Calculate abandon rate for abuse detection
-    const totalMultiplayerGames = updatedStats
-      ? mode === "ranked"
-        ? updatedStats.rankedGames
-        : updatedStats.multiplayerGames
+    // Calculate abandon rate against total multiplayer + ranked games + abandons
+    const totalMultiplayerAndRanked = updatedStats
+      ? updatedStats.rankedGames + updatedStats.multiplayerGames + updatedStats.abandons
       : 0;
 
     const abandonRate =
-      updatedStats && totalMultiplayerGames > 0
-        ? updatedStats.abandons / totalMultiplayerGames
+      updatedStats && totalMultiplayerAndRanked > 0
+        ? updatedStats.abandons / totalMultiplayerAndRanked
         : 0;
 
     return NextResponse.json({

@@ -1,45 +1,52 @@
 "use client";
 
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useWebSocketGame, type WebSocketMessage } from "./use-websocket-game";
-import type { GameState, Player } from "@/lib/othello-game";
+import type { GameState, Player, PlayerColor } from "@/lib/othello-game";
 import { getValidMoves, RankSetType } from "@/shared/gameLogic";
 
-interface MultiplayerGameState extends GameState {
-  localPlayer: Player | null;
-  opponentName?: string;
-  isWaitingForPlayer: boolean;
-  roomId: string | null;
-  drawOfferedBy?: "black" | "white" | null;
-}
+type MultiplayerGameMode = "ai" | "friend" | "ranked";
 
-interface RankedMultiplayerGameState extends GameState {
-  localPlayer: "black" | "white" | null;
+interface RankedMultiplayerGameState extends Omit<GameState, "gameMode" | "moveHistory"> {
+  localPlayer: PlayerColor | null;
   opponentName?: string;
   opponentRank?: number;
   isWaitingForPlayer: boolean;
   roomId: string | null;
   rankSetType?: RankSetType;
-  gameMode: any;
-  drawOfferedBy?: "black" | "white" | null;
+  gameMode: MultiplayerGameMode;
+  moveHistory: GameState["moveHistory"] | Array<{ row: number; col: number }>;
+  drawOfferedBy?: PlayerColor | null;
 }
 
-interface UnifiedMultiplayerGameState extends GameState {
+interface UnifiedMultiplayerGameState extends Omit<GameState, "gameMode" | "moveHistory"> {
   localPlayer: Player | null;
   opponentName?: string;
   opponentRank?: number;
   isWaitingForPlayer: boolean;
   roomId: string | null;
   rankSetType?: RankSetType;
-  gameMode: any;
-  drawOfferedBy?: "black" | "white" | null;
-  rematchOfferedBy?: "black" | "white" | null;
+  gameMode: MultiplayerGameMode;
+  moveHistory: GameState["moveHistory"] | Array<{ row: number; col: number }>;
+  drawOfferedBy?: PlayerColor | null;
+  rematchOfferedBy?: PlayerColor | null;
   chatMessages?: Array<{
     message: string;
     sender: Player;
     senderName: string;
     timestamp: number;
   }>;
+}
+
+function createStartingBoard(): ("black" | "white" | null)[][] {
+  const board: ("black" | "white" | null)[][] = Array.from({ length: 8 }, () =>
+    Array<"black" | "white" | null>(8).fill(null),
+  );
+  board[3][3] = "white";
+  board[3][4] = "black";
+  board[4][3] = "black";
+  board[4][4] = "white";
+  return board;
 }
 
 export function useUnifiedMultiplayerGame() {
@@ -114,55 +121,42 @@ export function useUnifiedMultiplayerGame() {
 
         case "player_joined":
           setGameState((prev) => {
-            console.log(
-              "Player joined, current localPlayer:",
-              prev.localPlayer,
-              "joined player:",
-              message.player,
-            );
             if (message.player && !prev.localPlayer) {
               return {
                 ...prev,
                 localPlayer: message.player === "black" ? "black" : "white",
                 roomId: message.roomId ?? prev.roomId,
-                opponentName: message.playerName,
-                opponentRank: message.rank,
               };
             }
+            const isOpponent =
+              message.player && message.player !== prev.localPlayer;
             return {
               ...prev,
               roomId: message.roomId ?? prev.roomId,
-              opponentName: message.playerName,
-              opponentRank: message.rank,
+              opponentName: isOpponent ? message.playerName : prev.opponentName,
+              opponentRank: isOpponent ? message.rank : prev.opponentRank,
             };
           });
           break;
 
         case "game_ready":
           setGameState((prev) => {
-            console.log("Game ready event received, players:", message.players);
-            // Initialize the standard starting board
-            const initialBoard = Array(8)
-              .fill(null)
-              .map(() => Array(8).fill(null)) as ("black" | "white" | null)[][];
-
-            // Set the four center pieces
-            initialBoard[3][3] = "white";
-            initialBoard[3][4] = "black";
-            initialBoard[4][3] = "black";
-            initialBoard[4][4] = "white";
-
-            // Calculate valid moves for the initial state
+            const initialBoard = createStartingBoard();
             const validMoves = getValidMoves(initialBoard, "black");
             const localRole = prev.localPlayer ?? websocketState.playerRole;
 
             return {
               ...prev,
               board: initialBoard,
-              currentPlayer: "black", // Black always starts
+              currentPlayer: "black",
               blackScore: 2,
               whiteScore: 2,
-              validMoves: validMoves,
+              validMoves,
+              lastMove: null,
+              isGameOver: false,
+              winner: null,
+              drawOfferedBy: null,
+              rematchOfferedBy: null,
               isWaitingForPlayer: false,
               opponentName:
                 localRole === "black"
@@ -173,47 +167,54 @@ export function useUnifiedMultiplayerGame() {
           break;
 
         case "game_state":
-          console.log("Ranked game state received:", message.gameState);
           setGameState((prev) => {
-            // Log valid moves for debugging
-            if (message.gameState.validMoves) {
-              console.log(
-                `Valid moves in ranked game: ${message.gameState.validMoves.length}`,
-                message.gameState.validMoves,
-              );
-            } else {
-              console.warn("No valid moves in ranked game state");
-            }
-
-            // Ensure we don't lose board state if it's not included in the update
             const updatedBoard = message.gameState.board || prev.board;
-
-            // Log board state for debugging
-            console.log(
-              "Board state in game_state update:",
-              updatedBoard
-                ? `${
-                    updatedBoard
-                      .flat()
-                      .filter((cell: "black" | "white" | null) => cell !== null)
-                      .length
-                  } pieces`
-                : "No board in update",
-            );
-
-            // Keep the original validMoves from the server
-            const newState: MultiplayerGameState = {
+            return {
               ...prev,
               ...message.gameState,
               board: updatedBoard,
+              gameMode: prev.gameMode,
               localPlayer: prev.localPlayer,
               roomId: prev.roomId,
               isWaitingForPlayer: prev.isWaitingForPlayer,
               opponentName: prev.opponentName,
             };
-
-            return newState;
           });
+          break;
+
+        case "game_restarted":
+          setGameState((prev) => {
+            const initialBoard = createStartingBoard();
+            return {
+              ...prev,
+              board: initialBoard,
+              currentPlayer: "black",
+              blackScore: 2,
+              whiteScore: 2,
+              validMoves: getValidMoves(initialBoard, "black"),
+              lastMove: null,
+              isGameOver: false,
+              winner: null,
+              moveHistory: [],
+              drawOfferedBy: null,
+              rematchOfferedBy: null,
+            };
+          });
+          break;
+
+        case "player_resigned":
+          setGameState((prev) => ({
+            ...prev,
+            isGameOver: true,
+            winner:
+              message.player === "black"
+                ? "white"
+                : message.player === "white"
+                  ? "black"
+                  : prev.localPlayer,
+            drawOfferedBy: null,
+            rematchOfferedBy: null,
+          }));
           break;
 
         case "waiting_for_player":
@@ -277,14 +278,11 @@ export function useUnifiedMultiplayerGame() {
           break;
 
         case "player_disconnected":
-          setGameState((prev) => {
-            const newState: MultiplayerGameState = {
-              ...prev,
-              isGameOver: true,
-              winner: prev.localPlayer as "black" | "white" | null,
-            };
-            return newState;
-          });
+          setGameState((prev) => ({
+            ...prev,
+            isGameOver: true,
+            winner: prev.winner ?? (prev.localPlayer as PlayerColor | null),
+          }));
           break;
 
         case "error":
@@ -333,37 +331,32 @@ export function useUnifiedMultiplayerGame() {
 
   const makeMove = useCallback(
     (row: number, col: number) => {
-      console.log("Attempting move at", row, col);
-      console.log("Current state:", {
-        playerRole: websocketState.playerRole,
-        currentPlayer: gameState.currentPlayer,
-        validMovesCount: gameState.validMoves.length,
-      });
-
-      // Check if it's the local player's turn
-      if (websocketState.playerRole !== gameState.currentPlayer) {
-        console.warn("Not your turn");
+      if (gameState.isGameOver) {
         return false;
       }
 
-      // Check if it's a valid move
+      const activeRole = gameState.localPlayer ?? websocketState.playerRole;
+      if (activeRole !== gameState.currentPlayer) {
+        return false;
+      }
+
       const isValidMove = gameState.validMoves.some(
         (move) => move.row === row && move.col === col,
       );
 
       if (!isValidMove) {
-        console.warn("Invalid move");
         return false;
       }
 
-      console.log("Sending move to server:", row, col);
       sendMove(row, col);
       return true;
     },
     [
+      gameState.isGameOver,
       gameState.localPlayer,
       gameState.currentPlayer,
       gameState.validMoves,
+      websocketState.playerRole,
       sendMove,
     ],
   );
@@ -574,55 +567,41 @@ export function useRankedMultiplayerGame() {
 
         case "player_joined":
           setGameState((prev) => {
-            console.log(
-              "Player joined, current localPlayer:",
-              prev.localPlayer,
-              "joined player:",
-              message.player,
-            );
             if (message.player && !prev.localPlayer) {
               return {
                 ...prev,
                 localPlayer: message.player === "black" ? "black" : "white",
                 roomId: message.roomId ?? prev.roomId,
-                opponentName: message.playerName,
-                opponentRank: message.rank,
               };
             }
+            const isOpponent =
+              message.player && message.player !== prev.localPlayer;
             return {
               ...prev,
               roomId: message.roomId ?? prev.roomId,
-              opponentName: message.playerName,
-              opponentRank: message.rank,
+              opponentName: isOpponent ? message.playerName : prev.opponentName,
+              opponentRank: isOpponent ? message.rank : prev.opponentRank,
             };
           });
           break;
 
         case "game_ready":
           setGameState((prev) => {
-            console.log("Game ready event received, players:", message.players);
-            // Initialize the standard starting board
-            const initialBoard = Array(8)
-              .fill(null)
-              .map(() => Array(8).fill(null)) as ("black" | "white" | null)[][];
-
-            // Set the four center pieces
-            initialBoard[3][3] = "white";
-            initialBoard[3][4] = "black";
-            initialBoard[4][3] = "black";
-            initialBoard[4][4] = "white";
-
-            // Calculate valid moves for the initial state
+            const initialBoard = createStartingBoard();
             const validMoves = getValidMoves(initialBoard, "black");
             const localRole = prev.localPlayer ?? websocketState.playerRole;
 
             return {
               ...prev,
               board: initialBoard,
-              currentPlayer: "black", // Black always starts
+              currentPlayer: "black",
               blackScore: 2,
               whiteScore: 2,
-              validMoves: validMoves,
+              validMoves,
+              lastMove: null,
+              isGameOver: false,
+              winner: null,
+              drawOfferedBy: null,
               isWaitingForPlayer: false,
               opponentName:
                 localRole === "black"
@@ -633,39 +612,13 @@ export function useRankedMultiplayerGame() {
           break;
 
         case "game_state":
-          console.log("Ranked game state received:", message.gameState);
           setGameState((prev) => {
-            // Log valid moves for debugging
-            if (message.gameState.validMoves) {
-              console.log(
-                `Valid moves in ranked game: ${message.gameState.validMoves.length}`,
-                message.gameState.validMoves,
-              );
-            } else {
-              console.warn("No valid moves in ranked game state");
-            }
-
-            // Ensure we don't lose board state if it's not included in the update
             const updatedBoard = message.gameState.board || prev.board;
-
-            // Log board state for debugging
-            console.log(
-              "Board state in game_state update:",
-              updatedBoard
-                ? `${
-                    updatedBoard
-                      .flat()
-                      .filter((cell: "black" | "white" | null) => cell !== null)
-                      .length
-                  } pieces`
-                : "No board in update",
-            );
-
-            // Keep the original validMoves from the server
-            const newState: RankedMultiplayerGameState = {
+            return {
               ...prev,
               ...message.gameState,
               board: updatedBoard,
+              gameMode: prev.gameMode,
               localPlayer: prev.localPlayer,
               roomId: prev.roomId,
               isWaitingForPlayer: prev.isWaitingForPlayer,
@@ -673,9 +626,40 @@ export function useRankedMultiplayerGame() {
               opponentRank: prev.opponentRank,
               rankSetType: prev.rankSetType,
             };
-
-            return newState;
           });
+          break;
+
+        case "game_restarted":
+          setGameState((prev) => {
+            const initialBoard = createStartingBoard();
+            return {
+              ...prev,
+              board: initialBoard,
+              currentPlayer: "black",
+              blackScore: 2,
+              whiteScore: 2,
+              validMoves: getValidMoves(initialBoard, "black"),
+              lastMove: null,
+              isGameOver: false,
+              winner: null,
+              moveHistory: [],
+              drawOfferedBy: null,
+            };
+          });
+          break;
+
+        case "player_resigned":
+          setGameState((prev) => ({
+            ...prev,
+            isGameOver: true,
+            winner:
+              message.player === "black"
+                ? "white"
+                : message.player === "white"
+                  ? "black"
+                  : prev.localPlayer,
+            drawOfferedBy: null,
+          }));
           break;
 
         case "waiting_for_player":
@@ -758,9 +742,7 @@ export function useRankedMultiplayerGame() {
   const leaveRoom = useCallback(() => {
     disconnect();
     setGameState({
-      board: Array(8)
-        .fill(null)
-        .map(() => Array(8).fill(null)),
+      board: createStartingBoard(),
       currentPlayer: "black",
       blackScore: 2,
       whiteScore: 2,
@@ -768,13 +750,17 @@ export function useRankedMultiplayerGame() {
       lastMove: null,
       isGameOver: false,
       winner: null,
-      gameMode: "friend",
+      gameMode: "ranked",
       localPlayer: null,
+      opponentName: undefined,
+      opponentRank: undefined,
+      rankSetType: undefined,
       isWaitingForPlayer: true,
       roomId: null,
       moveHistory: [],
       canUndo: false,
       undosRemaining: 0,
+      drawOfferedBy: null,
     });
   }, [disconnect]);
 

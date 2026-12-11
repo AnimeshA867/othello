@@ -12,9 +12,16 @@ export async function POST(request: NextRequest) {
   try {
     const { recipientId } = await request.json();
 
-    if (!recipientId) {
+    if (!recipientId || typeof recipientId !== "string") {
       return NextResponse.json(
         { error: "Recipient ID is required" },
+        { status: 400 }
+      );
+    }
+
+    if (recipientId === user.id) {
+      return NextResponse.json(
+        { error: "Cannot send a friend request to yourself" },
         { status: 400 }
       );
     }
@@ -43,9 +50,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check if friend request already exists
+    // Check if a pending friend request already exists
     const existingRequest = await prisma.friendRequest.findFirst({
       where: {
+        status: "pending",
         OR: [
           { senderId: sender.id, receiverId: recipient.id },
           { senderId: recipient.id, receiverId: sender.id },

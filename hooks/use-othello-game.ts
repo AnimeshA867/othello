@@ -3,61 +3,97 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import {
   OthelloGame,
+  getOpponent,
   type GameState,
   type GameMode,
   type Difficulty,
-  type Player,
+  type PlayerColor,
 } from "@/lib/othello-game";
 
 export function useOthelloGame(
   gameMode: GameMode = "ai",
   difficulty: Difficulty = "medium",
-  playerColor: "black" | "white" = "black",
+  playerColor: PlayerColor = "black"
 ) {
-  const aiColor = playerColor === "black" ? "white" : "black";
-  // Ref to always hold the latest aiColor — avoids stale closures in callbacks
-  const aiColorRef = useRef(aiColor);
-  aiColorRef.current = aiColor;
+  const aiColor: PlayerColor = getOpponent(playerColor);
+  const aiColorRef = useRef<PlayerColor>(aiColor);
+
+  useEffect(() => {
+    aiColorRef.current = aiColor;
+  }, [aiColor]);
 
   const [currentDifficulty, setCurrentDifficulty] = useState(difficulty);
-  const [game] = useState(
-    () => new OthelloGame(gameMode, currentDifficulty, aiColor),
+  const gameRef = useRef<OthelloGame | null>(null);
+  if (gameRef.current === null) {
+    gameRef.current = new OthelloGame(gameMode, currentDifficulty, aiColor);
+  }
+
+  const [gameState, setGameState] = useState<GameState>(() =>
+    gameRef.current!.getGameState()
   );
-  const [gameState, setGameState] = useState<GameState>(game.getGameState());
   const [isAiThinking, setIsAiThinking] = useState(false);
   const [gameStarted, setGameStarted] = useState(false);
-  const aiMoveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const aiMoveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearPendingAiMove = useCallback(() => {
+    if (aiMoveTimeoutRef.current !== null) {
+      clearTimeout(aiMoveTimeoutRef.current);
+      aiMoveTimeoutRef.current = null;
+    }
+  }, []);
 
   const updateGameState = useCallback(() => {
-    setGameState(game.getGameState());
-  }, [game]);
+    if (gameRef.current) {
+      setGameState(gameRef.current.getGameState());
+    }
+  }, []);
 
-  // Trigger AI move if it's the AI's turn
+  // Trigger AI move if it's the AI's turn (and chain if human has no valid moves)
   const triggerAiMoveIfNeeded = useCallback(() => {
+    const game = gameRef.current;
+    if (!game) return;
+
     const currentGameState = game.getGameState();
     if (
       gameMode === "ai" &&
       currentGameState.currentPlayer === aiColorRef.current &&
       !currentGameState.isGameOver
     ) {
+      clearPendingAiMove();
       setIsAiThinking(true);
+
       aiMoveTimeoutRef.current = setTimeout(() => {
-        const aiMove = game.getBestMove();
+        aiMoveTimeoutRef.current = null;
+        const activeGame = gameRef.current;
+        if (!activeGame) {
+          setIsAiThinking(false);
+          return;
+        }
+
+        const aiMove = activeGame.getBestMove();
         if (aiMove) {
-          const aiSuccess = game.makeMove(aiMove.row, aiMove.col);
+          const aiSuccess = activeGame.makeMove(aiMove.row, aiMove.col);
           if (aiSuccess) {
-            updateGameState();
+            const nextState = activeGame.getGameState();
+            setGameState(nextState);
+
+            // If human has no valid moves, AI goes again automatically
+            if (
+              !nextState.isGameOver &&
+              nextState.currentPlayer === aiColorRef.current
+            ) {
+              triggerAiMoveIfNeeded();
+              return;
+            }
           }
         }
         setIsAiThinking(false);
-      }, 1000);
+      }, 650);
     }
-  }, [game, gameMode, updateGameState]);
+  }, [gameMode, clearPendingAiMove]);
 
-  // Start the game explicitly (needed when player is white so AI goes first)
   const startGame = useCallback(() => {
     setGameStarted(true);
-    // If AI goes first (player is white, AI is black), trigger AI move
     if (aiColorRef.current === "black") {
       triggerAiMoveIfNeeded();
     }
@@ -65,7 +101,20 @@ export function useOthelloGame(
 
   const makeMove = useCallback(
     async (row: number, col: number) => {
-      // Auto-start the game on first human move
+      const game = gameRef.current;
+      if (!game) return false;
+
+      const currentState = game.getGameState();
+      if (currentState.isGameOver) return false;
+
+      // Prevent human from playing during AI's turn or while AI is thinking
+      if (
+        gameMode === "ai" &&
+        (isAiThinking || currentState.currentPlayer === aiColorRef.current)
+      ) {
+        return false;
+      }
+
       if (!gameStarted) {
         setGameStarted(true);
       }
@@ -73,90 +122,71 @@ export function useOthelloGame(
       const success = game.makeMove(row, col);
       if (success) {
         updateGameState();
-
-        // If it's AI mode, trigger AI move after the player's move
         if (gameMode === "ai") {
           triggerAiMoveIfNeeded();
         }
       }
       return success;
     },
-    [game, gameMode, gameStarted, updateGameState, triggerAiMoveIfNeeded],
+    [gameMode, gameStarted, isAiThinking, updateGameState, triggerAiMoveIfNeeded]
   );
 
   const restartGame = useCallback(
-    (newDifficulty?: Difficulty, newPlayerColor?: "black" | "white") => {
-      // Clear any pending AI move
-      if (aiMoveTimeoutRef.current) {
-        clearTimeout(aiMoveTimeoutRef.current);
-        aiMoveTimeoutRef.current = null;
-      }
+    (newDifficulty?: Difficulty, newPlayerColor?: PlayerColor) => {
+      clearPendingAiMove();
 
       const targetDifficulty = newDifficulty || currentDifficulty;
-      const newAiColor =
-        newPlayerColor === "black"
-          ? "white"
-          : newPlayerColor === "white"
-            ? "black"
-            : aiColor;
+      const newAiColor: PlayerColor = newPlayerColor
+        ? getOpponent(newPlayerColor)
+        : aiColorRef.current;
 
-      // Eagerly update the ref so startGame/triggerAiMoveIfNeeded read the correct color
       aiColorRef.current = newAiColor;
-
       setCurrentDifficulty(targetDifficulty);
-      const newGame = new OthelloGame(gameMode, targetDifficulty, newAiColor);
-      // Replace the game instance
-      Object.assign(game, newGame);
+
+      gameRef.current = new OthelloGame(gameMode, targetDifficulty, newAiColor);
       updateGameState();
       setIsAiThinking(false);
       setGameStarted(false);
     },
-    [game, gameMode, currentDifficulty, aiColor, updateGameState],
+    [gameMode, currentDifficulty, clearPendingAiMove, updateGameState]
   );
 
   const resignGame = useCallback(() => {
-    // Clear any pending AI move
-    if (aiMoveTimeoutRef.current) {
-      clearTimeout(aiMoveTimeoutRef.current);
-      aiMoveTimeoutRef.current = null;
-    }
+    clearPendingAiMove();
+    const game = gameRef.current;
+    if (!game) return;
 
-    // The AI wins when the player resigns
-    gameState.winner = aiColor as Player;
-    gameState.isGameOver = true;
-    gameState.validMoves = [];
+    const humanColor = getOpponent(aiColorRef.current);
+    game.resign(humanColor);
+    updateGameState();
     setIsAiThinking(false);
-  }, [gameState, aiColor]);
+  }, [clearPendingAiMove, updateGameState]);
 
   const changeDifficulty = useCallback(
     (newDifficulty: Difficulty) => {
       restartGame(newDifficulty);
     },
-    [restartGame],
+    [restartGame]
   );
 
   const undoMove = useCallback(() => {
+    const game = gameRef.current;
+    if (!game) return false;
+
     const success = game.undoLastMove();
     if (success) {
-      // Clear any pending AI move
-      if (aiMoveTimeoutRef.current) {
-        clearTimeout(aiMoveTimeoutRef.current);
-        aiMoveTimeoutRef.current = null;
-      }
+      clearPendingAiMove();
       updateGameState();
       setIsAiThinking(false);
     }
     return success;
-  }, [game, updateGameState]);
+  }, [clearPendingAiMove, updateGameState]);
 
-  // Cleanup timeout on unmount
   useEffect(() => {
     return () => {
-      if (aiMoveTimeoutRef.current) {
-        clearTimeout(aiMoveTimeoutRef.current);
-      }
+      clearPendingAiMove();
     };
-  }, []);
+  }, [clearPendingAiMove]);
 
   return {
     gameState,

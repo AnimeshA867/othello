@@ -1,62 +1,96 @@
-export type Player = "black" | "white" | null;
+import { getStorageItem } from "./storage-helpers";
+
+export type PlayerColor = "black" | "white";
+export type Player = PlayerColor | null;
 export type GameMode = "ai" | "friend";
 export type Difficulty = "easy" | "medium" | "hard";
-import { getStorageItem } from "./storage-helpers";
 
 export interface Position {
   row: number;
   col: number;
 }
 
+export interface MoveRecord {
+  player: PlayerColor;
+  position: Position;
+  flippedPieces: Position[];
+  timestamp: number;
+}
+
 export interface GameState {
   board: Player[][];
-  currentPlayer: Player;
+  currentPlayer: PlayerColor;
   gameMode: GameMode;
   difficulty?: Difficulty;
   isGameOver: boolean;
-  winner: Player | "draw" | null;
+  winner: PlayerColor | "draw" | null;
   blackScore: number;
   whiteScore: number;
   validMoves: Position[];
   lastMove: Position | null;
-  moveHistory: Array<{
-    player: Player;
-    position: Position;
-    flippedPieces: Position[];
-    timestamp: number;
-  }>;
+  moveHistory: MoveRecord[];
   canUndo: boolean;
   undosRemaining: number;
+  resignedBy?: PlayerColor | null;
+}
+
+const DIRECTIONS: readonly [number, number][] = [
+  [-1, -1],
+  [-1, 0],
+  [-1, 1],
+  [0, -1],
+  [0, 1],
+  [1, -1],
+  [1, 0],
+  [1, 1],
+];
+
+// Positional weight matrix tuned for Othello strategy:
+// High value on corners, penalty on X-squares/C-squares adjacent to corners.
+const POSITION_WEIGHTS: readonly (readonly number[])[] = [
+  [100, -20, 10, 5, 5, 10, -20, 100],
+  [-20, -50, -2, -2, -2, -2, -50, -20],
+  [10, -2, 5, 1, 1, 5, -2, 10],
+  [5, -2, 1, 0, 0, 1, -2, 5],
+  [5, -2, 1, 0, 0, 1, -2, 5],
+  [10, -2, 5, 1, 1, 5, -2, 10],
+  [-20, -50, -2, -2, -2, -2, -50, -20],
+  [100, -20, 10, 5, 5, 10, -20, 100],
+];
+
+export function getOpponent(player: PlayerColor): PlayerColor {
+  return player === "black" ? "white" : "black";
 }
 
 export class OthelloGame {
   private board: Player[][];
-  private currentPlayer: Player;
+  private currentPlayer: PlayerColor;
   private gameMode: GameMode;
   private difficulty: Difficulty;
-  private aiPlayer: Player;
-  private moveHistory: Array<{
-    player: Player;
-    position: Position;
-    flippedPieces: Position[];
-    timestamp: number;
-  }>;
+  private aiPlayer: PlayerColor;
+  private moveHistory: MoveRecord[];
   private undosUsed: number;
+  private resignedBy: PlayerColor | null;
 
-  constructor(gameMode: GameMode = "ai", difficulty: Difficulty = "medium", aiColor: Player = "white") {
+  constructor(
+    gameMode: GameMode = "ai",
+    difficulty: Difficulty = "medium",
+    aiColor: PlayerColor = "white"
+  ) {
     this.gameMode = gameMode;
     this.difficulty = difficulty;
     this.aiPlayer = aiColor;
     this.board = this.initializeBoard();
-    this.currentPlayer = "black"; // Black always starts
+    this.currentPlayer = "black"; // Black always starts in Othello
     this.moveHistory = [];
     this.undosUsed = 0;
+    this.resignedBy = null;
   }
 
   private initializeBoard(): Player[][] {
-    const board: Player[][] = Array(8)
-      .fill(null)
-      .map(() => Array(8).fill(null));
+    const board: Player[][] = Array.from({ length: 8 }, () =>
+      Array<Player>(8).fill(null)
+    );
 
     // Initial setup - center 4 pieces
     board[3][3] = "white";
@@ -67,14 +101,46 @@ export class OthelloGame {
     return board;
   }
 
+  public setBoardState(
+    board: Player[][],
+    currentPlayer: PlayerColor
+  ): void {
+    this.board = board.map((row) => [...row]);
+    this.currentPlayer = currentPlayer;
+    this.resignedBy = null;
+  }
+
+  public resign(resigningPlayer: PlayerColor): void {
+    this.resignedBy = resigningPlayer;
+  }
+
   public getGameState(): GameState {
-    const validMoves = this.getValidMoves(this.currentPlayer);
     const scores = this.calculateScores();
-    const isGameOver = this.isGameOver();
-    const winner = this.getWinner();
+    const currentMoves = this.resignedBy
+      ? []
+      : this.getValidMoves(this.currentPlayer);
+    const opponentMoves = this.resignedBy
+      ? []
+      : currentMoves.length > 0
+        ? [true] // non-empty sentinel; avoids extra board scan
+        : this.getValidMoves(getOpponent(this.currentPlayer));
+
+    const isGameOver =
+      this.resignedBy !== null ||
+      (currentMoves.length === 0 && opponentMoves.length === 0);
+
+    let winner: PlayerColor | "draw" | null = null;
+    if (this.resignedBy !== null) {
+      winner = getOpponent(this.resignedBy);
+    } else if (isGameOver) {
+      if (scores.black > scores.white) winner = "black";
+      else if (scores.white > scores.black) winner = "white";
+      else winner = "draw";
+    }
+
     const lastMove =
       this.moveHistory.length > 0
-        ? this.moveHistory[this.moveHistory.length - 1].position
+        ? { ...this.moveHistory[this.moveHistory.length - 1].position }
         : null;
 
     return {
@@ -86,15 +152,24 @@ export class OthelloGame {
       winner,
       blackScore: scores.black,
       whiteScore: scores.white,
-      validMoves,
+      validMoves: isGameOver ? [] : currentMoves,
       lastMove,
-      moveHistory: [...this.moveHistory],
+      moveHistory: this.moveHistory.map((m) => ({
+        ...m,
+        position: { ...m.position },
+        flippedPieces: m.flippedPieces.map((p) => ({ ...p })),
+      })),
       canUndo: this.canUndo(),
       undosRemaining: this.getUndosRemaining(),
+      resignedBy: this.resignedBy,
     };
   }
 
   public makeMove(row: number, col: number): boolean {
+    if (this.resignedBy !== null) {
+      return false;
+    }
+
     if (!this.isValidMove(row, col, this.currentPlayer)) {
       return false;
     }
@@ -102,47 +177,52 @@ export class OthelloGame {
     const flippedPieces = this.getFlippedPieces(row, col, this.currentPlayer);
     const movePlayer = this.currentPlayer;
 
-    // Add to move history
     this.moveHistory.push({
       player: movePlayer,
       position: { row, col },
-      flippedPieces: [...flippedPieces],
+      flippedPieces: flippedPieces.map((p) => ({ ...p })),
       timestamp: Date.now(),
     });
 
-    // Place the piece
-    this.board[row][col] = this.currentPlayer;
+    // Place piece & flip captured pieces
+    this.board[row][col] = movePlayer;
+    for (const { row: r, col: c } of flippedPieces) {
+      this.board[r][c] = movePlayer;
+    }
 
-    // Flip the pieces
-    flippedPieces.forEach(({ row: r, col: c }) => {
-      this.board[r][c] = this.currentPlayer;
-    });
-
-    // Switch players
-    this.currentPlayer = this.currentPlayer === "black" ? "white" : "black";
-
-    // If the next player has no valid moves, switch back
-    if (this.getValidMoves(this.currentPlayer).length === 0) {
-      this.currentPlayer = this.currentPlayer === "black" ? "white" : "black";
+    // Switch to opponent; if opponent has no valid moves, pass turn back
+    const nextPlayer = getOpponent(movePlayer);
+    if (this.getValidMoves(nextPlayer).length > 0) {
+      this.currentPlayer = nextPlayer;
+    } else {
+      this.currentPlayer = movePlayer;
     }
 
     return true;
   }
 
-  public isValidMove(row: number, col: number, player: Player): boolean {
-    if (row < 0 || row >= 8 || col < 0 || col >= 8) return false;
+  public isValidMove(row: number, col: number, player: PlayerColor): boolean {
+    if (
+      !Number.isInteger(row) ||
+      !Number.isInteger(col) ||
+      row < 0 ||
+      row >= 8 ||
+      col < 0 ||
+      col >= 8
+    ) {
+      return false;
+    }
     if (this.board[row][col] !== null) return false;
-    if (!player) return false;
 
     return this.getFlippedPieces(row, col, player).length > 0;
   }
 
-  public getValidMoves(player: Player): Position[] {
+  public getValidMoves(player: PlayerColor): Position[] {
     const validMoves: Position[] = [];
 
     for (let row = 0; row < 8; row++) {
       for (let col = 0; col < 8; col++) {
-        if (this.isValidMove(row, col, player)) {
+        if (this.board[row][col] === null && this.isValidMove(row, col, player)) {
           validMoves.push({ row, col });
         }
       }
@@ -151,31 +231,19 @@ export class OthelloGame {
     return validMoves;
   }
 
-  private getFlippedPieces(
+  public getFlippedPieces(
     row: number,
     col: number,
-    player: Player
+    player: PlayerColor
   ): Position[] {
-    const directions = [
-      [-1, -1],
-      [-1, 0],
-      [-1, 1],
-      [0, -1],
-      [0, 1],
-      [1, -1],
-      [1, 0],
-      [1, 1],
-    ];
-
     const flippedPieces: Position[] = [];
-    const opponent = player === "black" ? "white" : "black";
+    const opponent = getOpponent(player);
 
-    for (const [dr, dc] of directions) {
+    for (const [dr, dc] of DIRECTIONS) {
       const piecesToFlip: Position[] = [];
       let r = row + dr;
       let c = col + dc;
 
-      // Look for opponent pieces in this direction
       while (
         r >= 0 &&
         r < 8 &&
@@ -188,7 +256,6 @@ export class OthelloGame {
         c += dc;
       }
 
-      // If we found a player piece at the end, all pieces in between can be flipped
       if (
         r >= 0 &&
         r < 8 &&
@@ -219,23 +286,16 @@ export class OthelloGame {
   }
 
   private isGameOver(): boolean {
-    const blackMoves = this.getValidMoves("black");
-    const whiteMoves = this.getValidMoves("white");
-
-    return blackMoves.length === 0 && whiteMoves.length === 0;
-  }
-
-  private getWinner(): Player {
-    if (!this.isGameOver()) return null;
-
-    const scores = this.calculateScores();
-    if (scores.black > scores.white) return "black";
-    if (scores.white > scores.black) return "white";
-    return null; // Tie
+    if (this.resignedBy !== null) return true;
+    return (
+      this.getValidMoves("black").length === 0 &&
+      this.getValidMoves("white").length === 0
+    );
   }
 
   // AI Methods
   public getBestMove(): Position | null {
+    if (this.resignedBy !== null) return null;
     const validMoves = this.getValidMoves(this.currentPlayer);
     if (validMoves.length === 0) return null;
 
@@ -245,7 +305,7 @@ export class OthelloGame {
       case "medium":
         return this.getMinimaxMove(3);
       case "hard":
-        return this.getMinimaxMove(6);
+        return this.getMinimaxMove(5);
       default:
         return this.getRandomMove(validMoves);
     }
@@ -255,28 +315,42 @@ export class OthelloGame {
     return validMoves[Math.floor(Math.random() * validMoves.length)];
   }
 
-  private getMinimaxMove(depth: number): Position | null {
-    const validMoves = this.getValidMoves(this.currentPlayer);
-    if (validMoves.length === 0) return null;
+  private orderMoves(moves: Position[]): Position[] {
+    return [...moves].sort(
+      (a, b) => POSITION_WEIGHTS[b.row][b.col] - POSITION_WEIGHTS[a.row][a.col]
+    );
+  }
 
+  private getMinimaxMove(depth: number): Position | null {
+    const validMoves = this.orderMoves(this.getValidMoves(this.currentPlayer));
+    if (validMoves.length === 0) return null;
+    if (validMoves.length === 1) return validMoves[0];
+
+    const maximizingPlayer = this.currentPlayer;
     let bestMove = validMoves[0];
     let bestScore = Number.NEGATIVE_INFINITY;
+    let alpha = Number.NEGATIVE_INFINITY;
+    const beta = Number.POSITIVE_INFINITY;
 
     for (const move of validMoves) {
       const gameCopy = this.copyGame();
       gameCopy.makeMove(move.row, move.col);
+      // Determine maximizing based on whose turn it ACTUALLY is (handles turn passes!)
+      const nextIsMaximizing = gameCopy.currentPlayer === maximizingPlayer;
       const score = this.minimax(
         gameCopy,
         depth - 1,
-        Number.NEGATIVE_INFINITY,
-        Number.POSITIVE_INFINITY,
-        false
+        alpha,
+        beta,
+        nextIsMaximizing,
+        maximizingPlayer
       );
 
       if (score > bestScore) {
         bestScore = score;
         bestMove = move;
       }
+      alpha = Math.max(alpha, score);
     }
 
     return bestMove;
@@ -287,18 +361,28 @@ export class OthelloGame {
     depth: number,
     alpha: number,
     beta: number,
-    isMaximizing: boolean
+    isMaximizing: boolean,
+    maximizingPlayer: PlayerColor
   ): number {
     if (depth === 0 || game.isGameOver()) {
-      return this.evaluateBoard(game);
+      return this.evaluateBoard(game, maximizingPlayer);
     }
 
-    const validMoves = game.getValidMoves(game.currentPlayer);
+    const validMoves = this.orderMoves(game.getValidMoves(game.currentPlayer));
 
     if (validMoves.length === 0) {
-      // No moves available, switch player
-      game.currentPlayer = game.currentPlayer === "black" ? "white" : "black";
-      return this.minimax(game, depth - 1, alpha, beta, !isMaximizing);
+      // Pass turn immutably on a copy
+      const passedGame = game.copyGame();
+      passedGame.currentPlayer = getOpponent(passedGame.currentPlayer);
+      const nextIsMaximizing = passedGame.currentPlayer === maximizingPlayer;
+      return this.minimax(
+        passedGame,
+        depth - 1,
+        alpha,
+        beta,
+        nextIsMaximizing,
+        maximizingPlayer
+      );
     }
 
     if (isMaximizing) {
@@ -306,7 +390,15 @@ export class OthelloGame {
       for (const move of validMoves) {
         const gameCopy = game.copyGame();
         gameCopy.makeMove(move.row, move.col);
-        const score = this.minimax(gameCopy, depth - 1, alpha, beta, false);
+        const nextIsMaximizing = gameCopy.currentPlayer === maximizingPlayer;
+        const score = this.minimax(
+          gameCopy,
+          depth - 1,
+          alpha,
+          beta,
+          nextIsMaximizing,
+          maximizingPlayer
+        );
         maxEval = Math.max(maxEval, score);
         alpha = Math.max(alpha, score);
         if (beta <= alpha) break;
@@ -317,7 +409,15 @@ export class OthelloGame {
       for (const move of validMoves) {
         const gameCopy = game.copyGame();
         gameCopy.makeMove(move.row, move.col);
-        const score = this.minimax(gameCopy, depth - 1, alpha, beta, true);
+        const nextIsMaximizing = gameCopy.currentPlayer === maximizingPlayer;
+        const score = this.minimax(
+          gameCopy,
+          depth - 1,
+          alpha,
+          beta,
+          nextIsMaximizing,
+          maximizingPlayer
+        );
         minEval = Math.min(minEval, score);
         beta = Math.min(beta, score);
         if (beta <= alpha) break;
@@ -326,74 +426,57 @@ export class OthelloGame {
     }
   }
 
-  private evaluateBoard(game: OthelloGame): number {
+  private evaluateBoard(
+    game: OthelloGame,
+    maximizingPlayer: PlayerColor
+  ): number {
+    const opponent = getOpponent(maximizingPlayer);
     const scores = game.calculateScores();
-    const aiPlayer = this.aiPlayer as "black" | "white";
-    const humanPlayer = aiPlayer === "white" ? "black" : "white";
+    const totalPieces = scores.black + scores.white;
 
-    // Basic evaluation: piece count difference
-    let score = scores[aiPlayer] - scores[humanPlayer];
+    // Terminal state evaluation: prioritize actual victory/defeat
+    if (game.isGameOver()) {
+      const diff = scores[maximizingPlayer] - scores[opponent];
+      if (diff > 0) return 10000 + diff;
+      if (diff < 0) return -10000 + diff;
+      return 0;
+    }
 
-    // Add positional bonuses
-    const cornerBonus = 25;
-    const edgeBonus = 5;
+    // Positional score
+    let positionalScore = 0;
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const cell = game.board[r][c];
+        if (cell === maximizingPlayer) {
+          positionalScore += POSITION_WEIGHTS[r][c];
+        } else if (cell === opponent) {
+          positionalScore -= POSITION_WEIGHTS[r][c];
+        }
+      }
+    }
 
-    const corners = [
-      [0, 0],
-      [0, 7],
-      [7, 0],
-      [7, 7],
-    ];
-    const edges = [
-      [0, 1],
-      [0, 2],
-      [0, 3],
-      [0, 4],
-      [0, 5],
-      [0, 6],
-      [1, 0],
-      [2, 0],
-      [3, 0],
-      [4, 0],
-      [5, 0],
-      [6, 0],
-      [7, 1],
-      [7, 2],
-      [7, 3],
-      [7, 4],
-      [7, 5],
-      [7, 6],
-      [1, 7],
-      [2, 7],
-      [3, 7],
-      [4, 7],
-      [5, 7],
-      [6, 7],
-    ];
+    // Piece count weight increases in late game
+    const pieceDiff = scores[maximizingPlayer] - scores[opponent];
+    const pieceWeight = totalPieces > 48 ? 6 : 1;
 
-    // Corner bonus
-    corners.forEach(([r, c]) => {
-      if (game.board[r][c] === aiPlayer) score += cornerBonus;
-      else if (game.board[r][c] === humanPlayer) score -= cornerBonus;
-    });
+    // Mobility (number of available moves)
+    const myMobility = game.getValidMoves(maximizingPlayer).length;
+    const oppMobility = game.getValidMoves(opponent).length;
+    const mobilityScore = (myMobility - oppMobility) * 4;
 
-    // Edge bonus
-    edges.forEach(([r, c]) => {
-      if (game.board[r][c] === aiPlayer) score += edgeBonus;
-      else if (game.board[r][c] === humanPlayer) score -= edgeBonus;
-    });
-
-    return score;
+    return positionalScore + pieceDiff * pieceWeight + mobilityScore;
   }
 
   private copyGame(): OthelloGame {
     const copy = new OthelloGame(this.gameMode, this.difficulty, this.aiPlayer);
     copy.board = this.board.map((row) => [...row]);
     copy.currentPlayer = this.currentPlayer;
+    copy.resignedBy = this.resignedBy;
     return copy;
   }
 
   public getUndoLimit(): number {
+    if (this.gameMode !== "ai") return 0;
     switch (this.difficulty) {
       case "easy":
         return 3;
@@ -411,7 +494,12 @@ export class OthelloGame {
   }
 
   public canUndo(): boolean {
-    return this.moveHistory.length >= 2 && this.getUndosRemaining() > 0;
+    if (this.gameMode !== "ai") return false;
+    if (this.resignedBy !== null) return false;
+    if (this.getUndosRemaining() <= 0) return false;
+    const humanPlayer = getOpponent(this.aiPlayer);
+    // Must have at least one human move in history to undo back to
+    return this.moveHistory.some((m) => m.player === humanPlayer);
   }
 
   public undoLastMove(): boolean {
@@ -419,19 +507,18 @@ export class OthelloGame {
       return false;
     }
 
-    // Remove the last move (AI move)
-    const aiMove = this.moveHistory.pop();
-    if (!aiMove) return false;
+    const humanPlayer = getOpponent(this.aiPlayer);
 
-    // Remove the player's move as well
-    const playerMove = this.moveHistory.pop();
-    if (!playerMove) {
-      // Put the AI move back if we can't find the player move
-      this.moveHistory.push(aiMove);
-      return false;
+    // Pop moves backwards until we pop the most recent human move.
+    // This handles consecutive AI moves (human passed), consecutive human moves (AI passed),
+    // and AI-first (human = white) cleanly without soft-locking.
+    while (this.moveHistory.length > 0) {
+      const removed = this.moveHistory.pop();
+      if (removed && removed.player === humanPlayer) {
+        break;
+      }
     }
 
-    // Reconstruct the board state before these moves
     this.reconstructBoardFromHistory();
     this.undosUsed++;
 
@@ -439,44 +526,29 @@ export class OthelloGame {
   }
 
   private reconstructBoardFromHistory(): void {
-    // Reset to initial board state
     this.board = this.initializeBoard();
     this.currentPlayer = "black";
+    this.resignedBy = null;
 
-    // Replay all moves in history
     for (const move of this.moveHistory) {
-      // Temporarily set current player to the move's player
-      this.currentPlayer = move.player;
-
-      // Place the piece
       this.board[move.position.row][move.position.col] = move.player;
-
-      // Flip the pieces
-      move.flippedPieces.forEach(({ row, col }) => {
+      for (const { row, col } of move.flippedPieces) {
         this.board[row][col] = move.player;
-      });
-
-      // Switch to next player
-      this.currentPlayer = this.currentPlayer === "black" ? "white" : "black";
+      }
     }
 
-    // Ensure current player is correct after replay
     if (this.moveHistory.length === 0) {
       this.currentPlayer = "black";
     } else {
-      // After replaying moves, set to the player who should move next
       const lastMove = this.moveHistory[this.moveHistory.length - 1];
-      this.currentPlayer = lastMove.player === "black" ? "white" : "black";
-
-      // Check if current player has valid moves, if not switch back
-      if (this.getValidMoves(this.currentPlayer).length === 0) {
-        this.currentPlayer = this.currentPlayer === "black" ? "white" : "black";
-      }
+      const nextPlayer = getOpponent(lastMove.player);
+      this.currentPlayer =
+        this.getValidMoves(nextPlayer).length > 0 ? nextPlayer : lastMove.player;
     }
   }
 }
 
-export const getNameIfAny = () => {
+export const getNameIfAny = (): string => {
   const name = getStorageItem("playerName");
   return name ? name : "";
 };

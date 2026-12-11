@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { stackServerApp } from "@/lib/stack";
 import { prisma } from "@/lib/prisma";
 import { ensureUserExists } from "@/lib/ensure-user";
@@ -7,12 +7,30 @@ import { ensureUserExists } from "@/lib/ensure-user";
  * Backfill endpoint to sync all Stack Auth users to database
  * This is a one-time migration endpoint to ensure all existing users are in the database
  */
-export async function POST(request: NextRequest) {
+export async function POST() {
   try {
-    // Get current authenticated user (for security, only logged-in users can trigger this)
     const currentUser = await stackServerApp.getUser();
     if (!currentUser) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const adminIds = (process.env.ADMIN_USER_IDS || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const adminEmails = (process.env.ADMIN_EMAILS || "")
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+
+    const isAdmin =
+      adminIds.includes(currentUser.id) ||
+      (currentUser.primaryEmail
+        ? adminEmails.includes(currentUser.primaryEmail.toLowerCase())
+        : false);
+
+    if (!isAdmin) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     // Get all Stack Auth users
@@ -56,7 +74,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error("Backfill error:", error);
     return NextResponse.json(
-      { error: "Internal server error", details: String(error) },
+      { error: "Internal server error" },
       { status: 500 },
     );
   }

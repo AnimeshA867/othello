@@ -19,7 +19,22 @@ export async function POST(request: NextRequest) {
     }
 
     const body: DisconnectGameRequest = await request.json();
-    const { mode, duration, moveCount, currentElo } = body;
+    const { mode } = body;
+    if (mode !== "friend" && mode !== "ranked") {
+      return NextResponse.json({ error: "Invalid game mode" }, { status: 400 });
+    }
+    const duration =
+      typeof body.duration === "number" &&
+      Number.isFinite(body.duration) &&
+      body.duration >= 0
+        ? Math.min(Math.round(body.duration), 86400)
+        : 0;
+    const moveCount =
+      typeof body.moveCount === "number" &&
+      Number.isFinite(body.moveCount) &&
+      body.moveCount >= 0
+        ? Math.min(Math.round(body.moveCount), 60)
+        : 0;
 
     const dbUser = await ensureUserExists(user);
 
@@ -31,7 +46,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Stats not found" }, { status: 500 });
     }
 
-    const disconnectRating = currentElo ?? currentStats.eloRating;
+    // Always use authoritative server-side ELO (never trust client-supplied ELO)
+    const disconnectRating = currentStats.eloRating;
 
     let eloChange = 0;
     let newElo = disconnectRating;

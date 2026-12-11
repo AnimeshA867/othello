@@ -5,11 +5,12 @@ import { useWebSocketGame, type WebSocketMessage } from "./use-websocket-game";
 import type { GameState, Player } from "@/lib/othello-game";
 import { getValidMoves } from "@/shared/gameLogic";
 
-interface MultiplayerGameState extends GameState {
+interface MultiplayerGameState extends Omit<GameState, "moveHistory"> {
   localPlayer: Player | null;
   opponentName?: string;
   isWaitingForPlayer: boolean;
   roomId: string | null;
+  moveHistory: GameState["moveHistory"] | Array<{ row: number; col: number }>;
   drawOfferedBy?: "black" | "white" | null;
 }
 
