@@ -1,38 +1,14 @@
+import type React from "react";
 import type { Metadata } from "next";
+import { buildPageMetadata } from "@/lib/seo";
 
-const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://othello-game.online";
-
-export const metadata: Metadata = {
-  title: "Profile - Overturn",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Player Profile",
   description:
-    "View your Overturn profile, stats, achievements, and match history. Track your progress and improve your skills.",
-  openGraph: {
-    title: "Profile - Overturn",
-    description:
-      "View your Overturn profile, stats, achievements, and match history. Track your progress and improve your skills.",
-    url: `${siteUrl}/profile`,
-    type: "website",
-    images: [
-      {
-        url: `${siteUrl}/og-image.png`,
-        width: 1200,
-        height: 630,
-        alt: "Overturn Profile",
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Profile - Othello Game",
-    description:
-      "View your Othello game profile, stats, achievements, and match history. Track your progress and improve your skills.",
-    images: [`${siteUrl}/og-image.png`],
-  },
-  alternates: {
-    canonical: `${siteUrl}/profile`,
-  },
-};
+    "View your Overturn Othello statistics, ELO rating history, win streaks, and unlocked achievements.",
+  path: "/profile",
+  noIndex: true,
+});
 
 export default function ProfileLayout({
   children,

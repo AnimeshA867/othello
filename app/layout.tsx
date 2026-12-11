@@ -1,17 +1,10 @@
 import type React from "react";
 import { StackProvider, StackTheme } from "@stackframe/stack";
 import { stackClientApp } from "../stack/client";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Syne } from "next/font/google";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
-
-const syne = Syne({
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
-  variable: "--font-syne",
-  display: "swap",
-});
 import { Toaster } from "@/components/ui/toaster";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -19,82 +12,61 @@ import { GoogleAnalytics, MicrosoftClarity } from "@/components/analytics";
 import { AuthProvider } from "@/components/auth-provider";
 import StoreProvider from "@/lib/redux/StoreProvider";
 import Footer from "@/components/Footer";
+import { PwaRegister } from "@/components/pwa-register";
+import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from "@/lib/seo";
 
-const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://othello-wine.vercel.app";
+const syne = Syne({
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
+  variable: "--font-syne",
+  display: "swap",
+});
+
+export const viewport: Viewport = {
+  themeColor: "#07090d",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
+const verification: Metadata["verification"] = {
+  ...(process.env.NEXT_PUBLIC_GOOGLE_VERIFICATION
+    ? { google: process.env.NEXT_PUBLIC_GOOGLE_VERIFICATION }
+    : {}),
+  ...(process.env.NEXT_PUBLIC_YANDEX_VERIFICATION
+    ? { yandex: process.env.NEXT_PUBLIC_YANDEX_VERIFICATION }
+    : {}),
+  ...(process.env.NEXT_PUBLIC_BING_VERIFICATION
+    ? { other: { "msvalidate.01": process.env.NEXT_PUBLIC_BING_VERIFICATION } }
+    : {}),
+};
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
+  applicationName: SITE_NAME,
   title: {
     default:
-      "Overturn - Play Free Reversi | Classic Black and White Strategy Board Game",
+      "Overturn — Play Othello (Reversi) Online Free | Strategy Board Game",
     template: "%s | Overturn",
   },
   description:
-    "Play Othello (Reversi) online for free at Overturn! The classic black and white strategy board game. Challenge AI opponents, play with friends, or compete in ranked matches. Master the timeless disc-flipping board game with intuitive 3D graphics and real-time multiplayer. Perfect for beginners and experts alike.",
+    "Play Othello (Reversi) online for free at Overturn. Challenge adaptive AI opponents, create private rooms with friends, or compete in ranked ELO matches.",
   keywords: [
-    // Core game names
     "othello",
     "reversi",
-    "othello game",
-    "reversi game",
     "othello online",
     "reversi online",
-    "play othello",
-    "play reversi",
-
-    // Black and white board game keywords
-    "black and white board game",
-    "black white strategy game",
-    "disc game",
-    "disk game",
-    "flip disc game",
-    "disc flipping game",
-    "two color board game",
-
-    // Strategy and classic keywords
-    "strategy game",
-    "board game",
-    "classic board game",
+    "play othello free",
     "strategy board game",
-    "abstract strategy game",
-    "two player game",
-    "classic strategy game",
-    "traditional board game",
-
-    // Game modes
+    "black and white disc game",
     "othello ai",
     "multiplayer othello",
-    "online othello",
     "ranked othello",
-    "competitive othello",
-    "othello with friends",
-
-    // Related searches
-    "free game",
-    "online game",
-    "brain game",
-    "logic game",
-    "puzzle game",
-    "mind game",
-    "thinking game",
-    "tactical game",
-
-    // Platform keywords
-    "web game",
-    "browser game",
-    "no download game",
-    "instant play game",
-
-    // Skill level
-    "easy to learn",
-    "hard to master",
-    "beginner friendly",
-    "expert level",
+    "overturn",
   ],
-  authors: [{ name: "Othello Online" }],
-  creator: "Othello Online",
-  publisher: "Othello Online",
+  authors: [{ name: "Animesh Acharya", url: "https://www.animeshacharya.com.np" }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
   formatDetection: {
     email: false,
     address: false,
@@ -103,27 +75,19 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: siteUrl,
-    title: "Overturn - Free Black and White Strategy Board Game | Reversi",
+    url: SITE_URL,
+    title: "Overturn — Play Othello (Reversi) Online Free",
     description:
-      "Play the classic Othello (Reversi) board game online for free at Overturn! Strategic black and white disc-flipping game. Challenge AI, play with friends, or compete in ranked matches. No download required - play instantly in your browser!",
-    siteName: "Overturn",
-    images: [
-      {
-        url: `${siteUrl}/og-image.png`,
-        width: 1200,
-        height: 630,
-        alt: "Overturn - Classic Black and White Strategy Board Game",
-      },
-    ],
+      "Master the classic black and white strategy board game. Challenge AI, host private friend rooms, or climb the ranked ELO leaderboard.",
+    siteName: SITE_NAME,
+    images: [DEFAULT_OG_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Overturn - Free Black and White Strategy Board Game",
+    title: "Overturn — Play Othello (Reversi) Online Free",
     description:
-      "Play Othello (Reversi) online for free at Overturn! The classic black and white disc-flipping strategy game. Challenge AI or compete with players worldwide.",
-    images: [`${siteUrl}/og-image.png`],
-    creator: "@overturn",
+      "Play classic Othello (Reversi) online for free with adaptive AI, private friend rooms, and ranked ELO matches.",
+    images: [DEFAULT_OG_IMAGE.url],
   },
   robots: {
     index: true,
@@ -136,20 +100,20 @@ export const metadata: Metadata = {
       "max-snippet": -1,
     },
   },
-  verification: {
-    google: process.env.NEXT_PUBLIC_GOOGLE_VERIFICATION,
-    yandex: process.env.NEXT_PUBLIC_YANDEX_VERIFICATION,
-  },
-  other: {
-    "msvalidate.01": process.env.NEXT_PUBLIC_BING_VERIFICATION || "",
-  },
-  alternates: {
-    canonical: siteUrl,
-  },
+  verification,
   category: "games",
   icons: {
-    icon: "/favicon.ico",
-    apple: "/apple-touch-icon.png",
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: SITE_NAME,
   },
   manifest: "/manifest.json",
 };
@@ -162,39 +126,29 @@ export default function RootLayout({
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "WebApplication",
-    name: "Overturn",
+    name: SITE_NAME,
     alternateName: ["Reversi Online", "Othello Game", "Reversi Game"],
-    url: siteUrl,
+    url: SITE_URL,
     description:
-      "Play Othello (Reversi) online for free at Overturn! The classic black and white strategy board game. Challenge AI opponents, play with friends, or compete in ranked matches.",
-    applicationCategory: "Game",
-    gameType: "Strategy",
+      "Play Othello (Reversi) online for free at Overturn. Challenge AI opponents, play with friends, or compete in ranked ELO matches.",
+    applicationCategory: "GameApplication",
     genre: "Board Game",
-    operatingSystem: "Web Browser",
+    operatingSystem: "Any",
     offers: {
       "@type": "Offer",
       price: "0",
       priceCurrency: "USD",
     },
     featureList: [
-      "Play against AI with multiple difficulty levels",
-      "Multiplayer mode with friends",
-      "Ranked competitive matches",
-      "Real-time matchmaking",
-      "ELO rating system",
-      "3D game board graphics",
-      "Mobile-friendly interface",
-      "No download required",
+      "Play against adaptive AI with Easy, Medium, and Hard difficulty levels",
+      "Private multiplayer rooms with live chat and rematches",
+      "Ranked competitive matchmaking with ELO rating system",
+      "Installable Progressive Web App with offline support",
     ],
-    screenshot: `${siteUrl}/og-image.png`,
-    aggregateRating: {
-      "@type": "AggregateRating",
-      ratingValue: "4.8",
-      ratingCount: "1250",
-    },
+    screenshot: `${SITE_URL}/og-image.png`,
     author: {
       "@type": "Organization",
-      name: "Overturn",
+      name: SITE_NAME,
     },
   };
 
@@ -221,6 +175,7 @@ export default function RootLayout({
                 disableTransitionOnChange
               >
                 <AuthProvider>
+                  <PwaRegister />
                   <GoogleAnalytics />
                   <MicrosoftClarity />
                   {children}
