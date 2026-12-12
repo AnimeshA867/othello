@@ -329,71 +329,60 @@ export default function AIGamePage() {
   const isPlayerTurn = gameState.currentPlayer === playerColor;
 
   return (
-    <div className="min-h-[100dvh] bg-obsidian-mesh relative">
-      <div className="flex flex-col lg:flex-row min-h-[100dvh] relative z-10">
-        {/* Main Game Area */}
-        <div className="flex-1 flex items-center justify-center p-3 sm:p-6 md:p-8">
-          <div className="w-full max-w-2xl">
-            {/* Game Header */}
-            <div className="mb-4 sm:mb-6 text-center">
-              <div className="flex items-center justify-between mb-3">
-                <Link href="/">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="min-h-[44px] text-muted-foreground hover:text-foreground"
-                  >
-                    <ArrowLeft className="w-4 h-4 mr-2" />
-                    Back
-                  </Button>
-                </Link>
-                <div className="flex gap-1.5">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Game settings"
-                    onClick={() => dispatch(setShowSettingsDialog(true))}
-                    className="h-11 w-11 text-muted-foreground hover:text-foreground"
-                  >
-                    <Settings className="w-4 h-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Restart game"
-                    onClick={() => {
-                      setShowGameOverModal(false);
-                      handleRestart();
-                    }}
-                    className="h-11 w-11 text-muted-foreground hover:text-foreground"
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                  </Button>
-                </div>
-              </div>
-              <h1 className="font-display text-xl sm:text-2xl font-bold text-foreground mb-1">
-                VS AI ({currentDifficulty})
+    <div className="min-h-[100dvh] bg-[#302e2b] relative">
+      <div className="max-w-6xl mx-auto flex flex-col lg:flex-row min-h-[100dvh] relative z-10">
+        {/* Main Game Area (Chess.com board-centric stack) */}
+        <div className="flex-1 flex flex-col items-center justify-center p-3 sm:p-6">
+          <div className="w-full max-w-[560px]">
+            {/* Compact Top Bar */}
+            <div className="flex items-center justify-between mb-2">
+              <Link href="/">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="min-h-[40px] text-[#c3c2c0] hover:text-white hover:bg-white/[0.08]"
+                >
+                  <ArrowLeft className="w-4 h-4 mr-1.5" />
+                  Home
+                </Button>
+              </Link>
+              <h1 className="text-sm font-semibold text-[#c3c2c0] capitalize">
+                vs Bot ({currentDifficulty})
               </h1>
-              <p className={`text-xs sm:text-sm ${getDifficultyColor(currentDifficulty)}`}>
-                {!gameStarted
-                  ? `You are ${playerColor}. Press Start to begin!`
-                  : isAiThinking
-                  ? "AI is thinking..."
-                  : `Playing as ${playerColor} against ${currentDifficulty} AI`}
-              </p>
+              <div className="flex gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Game settings"
+                  onClick={() => dispatch(setShowSettingsDialog(true))}
+                  className="h-10 w-10 text-[#c3c2c0] hover:text-white hover:bg-white/[0.08]"
+                >
+                  <Settings className="w-4 h-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Restart game"
+                  onClick={() => {
+                    setShowGameOverModal(false);
+                    handleRestart();
+                  }}
+                  className="h-10 w-10 text-[#c3c2c0] hover:text-white hover:bg-white/[0.08]"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                </Button>
+              </div>
             </div>
 
-            {/* Compact Mobile Opponent Bar */}
-            <div className="lg:hidden mb-3">
-              <PlayerInfoBar
-                name={`AI (${currentDifficulty})`}
-                color={aiColor}
-                score={aiColor === "black" ? gameState.blackScore : gameState.whiteScore}
-                isTurn={gameStarted && !gameState.isGameOver && gameState.currentPlayer === aiColor}
-                statusText={isAiThinking ? "Thinking..." : undefined}
-                isOpponent
-              />
-            </div>
+            {/* Opponent Player Bar (above board on all viewports) */}
+            <PlayerInfoBar
+              name={`Bot (${currentDifficulty})`}
+              color={aiColor}
+              score={aiColor === "black" ? gameState.blackScore : gameState.whiteScore}
+              isTurn={gameStarted && !gameState.isGameOver && gameState.currentPlayer === aiColor}
+              statusText={isAiThinking ? "Thinking..." : undefined}
+              isOpponent
+            />
 
             {/* Start Game Overlay */}
             {!gameStarted && !gameState.isGameOver && (
@@ -407,40 +396,37 @@ export default function AIGamePage() {
                   disabled={true}
                   isAiThinking={false}
                 />
-                <div className="absolute inset-0 bg-black/60 backdrop-blur-sm rounded-xl flex flex-col items-center justify-center gap-4">
-                  <div className="text-center">
-                    <p className="text-white text-lg font-semibold mb-1">
+                <div className="absolute inset-0 z-30 bg-black/55 rounded-[4px] flex items-center justify-center p-4">
+                  <div className="bg-[#262421] border border-white/10 rounded-lg px-7 py-6 text-center shadow-2xl w-full max-w-[280px]">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#9b9995] mb-3">
                       You are playing as
                     </p>
-                    <div className="flex items-center justify-center gap-3 mb-4">
-                      <div
-                        className={`w-8 h-8 rounded-full ${
-                          playerColor === "black" ? "bg-black border-2 border-gray-300" : "bg-white"
+                    <div className="flex items-center justify-center gap-2.5 mb-2">
+                      <span
+                        className={`w-7 h-7 rounded-full ${
+                          playerColor === "black"
+                            ? "bg-[#161616] border border-white/40"
+                            : "bg-[#f2f2f2] border border-black/20"
                         }`}
-                        style={{
-                          boxShadow:
-                            playerColor === "black"
-                              ? "0 4px 8px rgba(0, 0, 0, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.1)"
-                              : "0 4px 8px rgba(0, 0, 0, 0.2), inset 0 1px 2px rgba(0, 0, 0, 0.1)",
-                        }}
                       />
                       <span className="text-white text-xl font-bold capitalize">
                         {playerColor}
                       </span>
                     </div>
-                    <p className="text-gray-400 text-sm mb-6">
+                    <p className="text-[#b3b1ad] text-xs mb-5">
                       {playerColor === "black"
-                        ? "You go first!"
-                        : "AI (Black) will go first"}
+                        ? "You make the first move"
+                        : "Bot (Black) moves first"}
                     </p>
+                    <button
+                      type="button"
+                      onClick={handleStartGame}
+                      className="w-full min-h-[44px] rounded-md font-bold text-base flex items-center justify-center gap-2 btn-tactile-primary"
+                    >
+                      <Play className="w-4 h-4 fill-current" />
+                      Play
+                    </button>
                   </div>
-                  <Button
-                    onClick={handleStartGame}
-                    className="bg-green-600 hover:bg-green-700 text-white px-8 py-3 text-lg font-semibold transition-all duration-300 transform hover:scale-105"
-                  >
-                    <Play className="w-5 h-5 mr-2" />
-                    Start Game
-                  </Button>
                 </div>
               </div>
             )}
@@ -462,20 +448,18 @@ export default function AIGamePage() {
               />
             )}
 
-            {/* Compact Mobile Player Bar */}
-            <div className="lg:hidden mt-3">
-              <PlayerInfoBar
-                name={user?.displayName || user?.primaryEmail?.split("@")[0] || "You"}
-                color={playerColor}
-                score={playerColor === "black" ? gameState.blackScore : gameState.whiteScore}
-                isTurn={gameStarted && !gameState.isGameOver && gameState.currentPlayer === playerColor}
-              />
-            </div>
+            {/* Your Player Bar (below board on all viewports) */}
+            <PlayerInfoBar
+              name={user?.displayName || user?.primaryEmail?.split("@")[0] || "You"}
+              color={playerColor}
+              score={playerColor === "black" ? gameState.blackScore : gameState.whiteScore}
+              isTurn={gameStarted && !gameState.isGameOver && gameState.currentPlayer === playerColor}
+            />
           </div>
         </div>
 
-        {/* Sidebar */}
-        <div className="w-full lg:w-80 p-4 lg:p-6 border-t lg:border-t-0 lg:border-l border-white/10">
+        {/* Right Side Panel */}
+        <div className="w-full lg:w-80 p-3 sm:p-4 lg:py-8 lg:pr-6 flex flex-col justify-center">
           <GameSidebar
             currentPlayer={gameState.currentPlayer as "black" | "white"}
             playerColor={playerColor}
@@ -504,18 +488,17 @@ export default function AIGamePage() {
         </div>
       </div>
 
-      {/* Game Over Dialog (works for both guests and signed-in users) */}
       <Dialog open={showGameOverModal && gameState.isGameOver} onOpenChange={setShowGameOverModal}>
-        <DialogContent>
+        <DialogContent className="bg-[#262421] border-white/10">
           <DialogHeader>
-            <DialogTitle className="font-display text-2xl">
+            <DialogTitle className="text-xl font-bold">
               {gameState.winner === "draw"
-                ? "It's a Draw!"
+                ? "Draw"
                 : gameState.winner === playerColor
-                  ? "Victory!"
-                  : "AI Wins"}
+                  ? "You Won!"
+                  : "Bot Wins"}
             </DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="text-[#b3b1ad]">
               Final Score — Black: {gameState.blackScore} · White: {gameState.whiteScore}
             </DialogDescription>
           </DialogHeader>
@@ -524,13 +507,13 @@ export default function AIGamePage() {
               Review Board
             </Button>
             <Button
-              className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold"
+              className="bg-[#81b64c] hover:bg-[#95c660] text-white font-semibold"
               onClick={() => {
                 setShowGameOverModal(false);
                 handleRestart();
               }}
             >
-              Play Again
+              New Game
             </Button>
           </DialogFooter>
         </DialogContent>

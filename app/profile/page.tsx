@@ -172,7 +172,7 @@ export default function ProfilePage() {
                       className="object-cover w-full h-full"
                     />
                   ) : (
-                    <span className="font-display text-2xl font-bold text-emerald-300">
+                    <span className="text-2xl font-bold text-white">
                       {(reduxUser.displayName || reduxUser.username || "P")
                         .charAt(0)
                         .toUpperCase()}
@@ -180,7 +180,7 @@ export default function ProfilePage() {
                   )}
                 </div>
                 <div className="min-w-0">
-                  <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground truncate">
+                  <h1 className="text-2xl sm:text-3xl font-bold text-foreground truncate">
                     {reduxUser.displayName || user.displayName || reduxUser.username}
                   </h1>
                   <CardDescription className="text-base truncate">
